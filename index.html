@@ -1,0 +1,4600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Buddy — Retail Billing & Wholesale Stock Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================
+   DESIGN TOKENS — WARM GRAPHITE LEDGER SYSTEM (UNSLOP)
+   ========================================================== */
+:root {
+  --bg-deep: #12110f;
+  --bg-page: #161513;
+  --bg-card: #1c1a18;
+  --bg-raised: #262421;
+  --bg-hover: #2d2a27;
+
+  --text-primary: #efe9de;
+  --text-secondary: #aaa398;
+  --text-muted: #8a847a;
+
+  --hairline: rgba(239, 233, 222, 0.08);
+  --hairline-strong: rgba(239, 233, 222, 0.16);
+
+  --accent: #34c77b;
+  --accent-ink: #0a1810;
+  --accent-soft: rgba(52, 199, 123, 0.12);
+
+  --positive: #4cc38a;
+  --positive-soft: rgba(76, 195, 138, 0.12);
+  --warning: #d99b26;
+  --warning-soft: rgba(217, 155, 38, 0.12);
+  --negative: #e5484d;
+  --negative-soft: rgba(229, 72, 77, 0.12);
+
+  --radius-panel: 16px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-tag: 6px;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 200ms;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono, .kpi-val, .p-rate, .cart-item-total, .summary-line span:last-child, .invoice-tag {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+button, input, select {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(239, 233, 222, 0.15); border-radius: 3px; }
+
+/* ==========================================================
+   TOP BAR (56px, QUIET CHROME)
+   ========================================================== */
+.topbar {
+  height: 56px;
+  background-color: var(--bg-deep);
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  position: sticky;
+  top: 0;
+  z-index: 200;
+}
+
+.brand-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  background-color: var(--bg-raised);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-tag);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+}
+
+.brand-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lang-toggle-btn {
+  height: 32px;
+  padding: 0 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.lang-toggle-btn:hover {
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+  border-color: var(--hairline-strong);
+}
+
+.mode-switcher-container {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  padding: 3px;
+  gap: 2px;
+}
+
+.mode-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.mode-btn:hover { color: var(--text-primary); }
+.mode-btn.active {
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.mobile-menu-btn {
+  display: none;
+  width: 32px;
+  height: 32px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================
+   APP SHELL & SIDEBAR (256px)
+   ========================================================== */
+.app-container {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  background-color: var(--bg-deep);
+  border-right: 1px solid var(--hairline);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-y: auto;
+  gap: 12px;
+}
+
+.profile-card {
+  padding: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.profile-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+  background-color: var(--bg-raised);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+  padding: 8px 12px 4px;
+}
+
+.nav-link {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.nav-link-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-link:hover {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.nav-link.active {
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.nav-meta {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.nav-meta.alert { color: var(--warning); }
+
+.sidebar-footer-box {
+  padding: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--positive);
+}
+
+.sidebar-action-btn {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  background-color: var(--bg-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.sidebar-action-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+.sidebar-action-btn + .sidebar-action-btn { margin-top: 8px; }
+.sidebar-action-btn.danger:hover { color: var(--negative); }
+
+/* ==========================================================
+   MAIN CONTENT AREA
+   ========================================================== */
+.main-view {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 28px;
+  width: 100%;
+  overflow-y: auto;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.section-title {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 500;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.section-subtitle {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.btn-primary {
+  height: 36px;
+  padding: 0 16px;
+  background-color: var(--text-primary);
+  color: var(--bg-deep);
+  border: none;
+  border-radius: var(--radius-control);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.btn-primary:hover { opacity: 0.9; }
+.btn-primary:active { transform: scale(0.98); }
+
+.btn-accent {
+  height: 40px;
+  padding: 0 16px;
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  border: none;
+  border-radius: var(--radius-control);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.btn-accent:hover { opacity: 0.92; }
+.btn-accent:active { transform: scale(0.98); }
+
+.btn-secondary {
+  height: 36px;
+  padding: 0 14px;
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.btn-secondary:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--hairline-strong);
+}
+
+.btn-sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: var(--radius-tag);
+}
+
+/* ==========================================================
+   KPI ROW
+   ========================================================== */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.kpi-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: 16px;
+}
+
+.kpi-tag {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.kpi-val {
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin: 8px 0;
+}
+
+.kpi-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.kpi-delta { color: var(--positive); }
+
+/* ==========================================================
+   POS BILLING WORKSPACE
+   ========================================================== */
+.pos-layout {
+  display: grid;
+  grid-template-columns: 1fr minmax(350px, 430px);
+  gap: 20px;
+  align-items: start;
+}
+
+.pos-catalog-panel {
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  padding: 20px;
+}
+
+.search-wrap {
+  position: relative;
+  margin-bottom: 12px;
+}
+.search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+  display: flex;
+}
+.search-input {
+  width: 100%;
+  height: 36px;
+  background-color: var(--bg-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  padding: 0 12px 0 36px;
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.search-input:focus { border-color: var(--hairline-strong); }
+.search-input::placeholder { color: var(--text-muted); }
+
+.cat-pill-container {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.cat-pill {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.cat-pill:hover {
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+}
+.cat-pill.active {
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+  border-color: var(--hairline-strong);
+}
+
+.product-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 12px;
+  max-height: 480px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.product-card {
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.product-card:hover {
+  background-color: var(--bg-raised);
+  border-color: var(--hairline-strong);
+}
+.product-card.out-of-stock { opacity: 0.45; }
+
+.p-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.p-cat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+}
+.p-cat-dot.low { background-color: var(--warning); }
+.p-cat-dot.out { background-color: var(--negative); }
+
+.stock-meta {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.stock-meta.low { color: var(--warning); }
+.stock-meta.out { color: var(--negative); }
+
+.p-name {
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.p-cat-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.p-pricing {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+.p-rate {
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.p-add-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-tag);
+  background-color: var(--bg-raised);
+  border: 1px solid var(--hairline);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* POS CART PANEL */
+.pos-cart-panel {
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cart-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cart-title {
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.invoice-tag {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cart-items-container {
+  padding: 12px 20px;
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cart-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--bg-page);
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hairline);
+  gap: 8px;
+}
+.cart-item-name {
+  font-size: 13px;
+  font-weight: 500;
+  width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cart-item-rate {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.qty-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.step-btn {
+  width: 24px;
+  height: 24px;
+  background-color: var(--bg-raised);
+  border: 1px solid var(--hairline);
+  color: var(--text-primary);
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.qty-number {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  width: 24px;
+  text-align: center;
+}
+.cart-item-total {
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 56px;
+  text-align: right;
+}
+
+.cart-summary {
+  padding: 16px 20px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.summary-line.grand {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-top: 1px solid var(--hairline);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+
+.cart-footer { padding: 0 20px 20px; }
+
+/* ==========================================================
+   RESTOCK COMPARISON & WHOLESALER HUB
+   ========================================================== */
+.discovery-container {
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  padding: 24px;
+  margin-top: 24px;
+}
+
+.discovery-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.section-tag {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background-color: var(--bg-raised);
+  border: 1px solid var(--hairline);
+  padding: 2px 8px;
+  border-radius: var(--radius-tag);
+}
+.section-tag.warn {
+  color: var(--warning);
+  background-color: var(--warning-soft);
+  border-color: transparent;
+}
+.section-tag.good {
+  color: var(--positive);
+  background-color: var(--positive-soft);
+  border-color: transparent;
+}
+
+.reorder-options-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.reorder-card {
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.reorder-card.recommended { border-color: rgba(52, 199, 123, 0.35); }
+
+.reorder-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.reorder-supplier {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.price-comparison-box {
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.comparison-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.savings-tag {
+  color: var(--positive);
+  font-weight: 500;
+}
+.commission-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ==========================================================
+   TABLES (LEDGER ROWS)
+   ========================================================== */
+.panel-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ledger-table th {
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-align: left;
+  border-bottom: 1px solid var(--hairline);
+  background-color: var(--bg-deep);
+}
+.ledger-table td {
+  padding: 12px 16px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-primary);
+}
+.ledger-table tbody tr:last-child td { border-bottom: none; }
+.ledger-table tbody tr:hover { background-color: rgba(239, 233, 222, 0.02); }
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-tag);
+}
+.status-ok { background-color: var(--positive-soft); color: var(--positive); }
+.status-warn { background-color: var(--warning-soft); color: var(--warning); }
+.status-crit { background-color: var(--negative-soft); color: var(--negative); }
+.status-neutral { background-color: var(--bg-raised); color: var(--text-secondary); }
+
+/* ==========================================================
+   WHOLESALER PORTAL SWITCH
+   ========================================================== */
+.wholesaler-dashboard { display: none; }
+.wholesaler-view .retailer-dashboard { display: none; }
+.wholesaler-view .wholesaler-dashboard { display: block; }
+
+/* ==========================================================
+   WHOLESALER UNLOCK & LEFT-SIDE WAREHOUSE DRAWER
+   ========================================================== */
+.modal-backdrop.left-drawer {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0;
+}
+
+.warehouse-modal-box {
+  width: 560px;
+  max-width: 96vw;
+  height: 100vh;
+  background-color: var(--bg-card);
+  border-right: 1px solid var(--hairline-strong);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateX(-28px);
+  transition: transform var(--dur-med) var(--ease);
+}
+
+.modal-backdrop.left-drawer.open .warehouse-modal-box {
+  transform: translateX(0);
+}
+
+.warehouse-modal-header {
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--hairline);
+  background-color: var(--bg-deep);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.warehouse-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.warehouse-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.warehouse-split-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.warehouse-catalog-col {
+  padding: 18px 22px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background-color: var(--bg-card);
+}
+
+.warehouse-item-row {
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.warehouse-item-row:hover {
+  border-color: var(--hairline-strong);
+}
+
+.warehouse-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.warehouse-item-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.warehouse-item-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.warehouse-item-pricing {
+  text-align: right;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.warehouse-cart-col {
+  padding: 16px 22px 20px;
+  background-color: var(--bg-deep);
+  border-top: 1px solid var(--hairline-strong);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.warehouse-cart-list {
+  max-height: 130px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.warehouse-cart-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+}
+
+.unlock-fee-box {
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-card);
+  padding: 14px 16px;
+  margin: 14px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.unlock-perks-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.unlock-perks-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.4;
+}
+
+.unlock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-tag);
+}
+
+.unlock-badge.locked {
+  background-color: var(--warning-soft);
+  color: var(--warning);
+}
+
+.unlock-badge.unlocked {
+  background-color: var(--positive-soft);
+  color: var(--positive);
+}
+
+@media (max-width: 900px) {
+  .warehouse-split-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .warehouse-catalog-col {
+    border-right: none;
+    border-bottom: 1px solid var(--hairline);
+    overflow-y: visible;
+  }
+}
+
+/* ==========================================================
+   MODALS & THERMAL RECEIPT MOMENT
+   ========================================================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 9, 8, 0.78);
+  backdrop-filter: blur(6px);
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-med) var(--ease);
+}
+.modal-backdrop.open {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.modal-box {
+  width: 100%;
+  max-width: 460px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-panel);
+  padding: 24px;
+  transform: scale(0.97) translateY(8px);
+  transition: transform var(--dur-med) var(--ease);
+}
+
+.modal-backdrop.open .modal-box {
+  transform: scale(1) translateY(0);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+.modal-title { font-size: 16px; font-weight: 600; }
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  padding: 4px;
+}
+.modal-close:hover { color: var(--text-primary); }
+
+.modal-tab-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background-color: var(--bg-page);
+  padding: 4px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hairline);
+  margin-bottom: 16px;
+}
+.modal-tab-btn {
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.modal-tab-btn.active {
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+}
+
+.field-group { margin-bottom: 12px; }
+.field-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+.field-input, .field-select {
+  width: 100%;
+  height: 36px;
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  padding: 0 12px;
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+}
+.field-input:focus, .field-select:focus { border-color: var(--hairline-strong); }
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.thermal-receipt {
+  width: 360px;
+  background-color: #f7f4ee;
+  color: #1f1b16;
+  border-radius: var(--radius-card);
+  padding: 24px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.receipt-header {
+  text-align: center;
+  border-bottom: 1px dashed #bfb7aa;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.receipt-title { font-size: 15px; font-weight: 600; }
+.receipt-line {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.receipt-total {
+  font-size: 15px;
+  font-weight: 600;
+  border-top: 1px dashed #bfb7aa;
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.receipt-qr-box {
+  margin-top: 12px;
+  background-color: #efe9df;
+  padding: 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.receipt-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.btn-receipt-primary {
+  flex: 1;
+  height: 36px;
+  background-color: #1f1b16;
+  color: #f7f4ee;
+  border: none;
+  border-radius: var(--radius-control);
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn-receipt-secondary {
+  height: 36px;
+  padding: 0 14px;
+  background-color: #e4ddd0;
+  color: #1f1b16;
+  border: none;
+  border-radius: var(--radius-control);
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* ==========================================================
+   OTP LOGIN OVERLAY
+   ========================================================== */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: var(--bg-page);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  transition: opacity var(--dur-med) var(--ease);
+}
+.auth-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-panel);
+  padding: 28px;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.auth-heading { margin-bottom: 20px; }
+.auth-heading h2 { font-size: 20px; font-weight: 500; color: var(--text-primary); }
+.auth-heading p { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+
+.role-selector-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.role-choice-card {
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.role-choice-card:hover { background-color: var(--bg-raised); }
+.role-choice-card.selected {
+  background-color: var(--bg-raised);
+  border-color: var(--accent);
+}
+.role-choice-title {
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.role-choice-sub { font-size: 12px; color: var(--text-muted); }
+
+.email-input-group {
+  display: flex;
+  align-items: center;
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.email-input-group:focus-within { border-color: var(--hairline-strong); }
+.input-prefix {
+  padding: 0 12px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--hairline);
+  height: 36px;
+}
+.email-input {
+  flex: 1;
+  height: 36px;
+  background: transparent;
+  border: none;
+  padding: 0 12px;
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+}
+
+.otp-boxes-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 20px 0;
+}
+.otp-digit {
+  width: 52px;
+  height: 52px;
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-control);
+  text-align: center;
+  font-size: 20px;
+  font-weight: 500;
+  font-family: 'IBM Plex Mono', monospace;
+  color: var(--text-primary);
+  outline: none;
+}
+.otp-digit:focus { border-color: var(--accent); }
+
+.auth-status-alert {
+  display: none;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  line-height: 1.4;
+  margin-bottom: 12px;
+  background-color: var(--negative-soft);
+  color: #f3b0b2;
+}
+.auth-status-alert.info {
+  background-color: var(--positive-soft);
+  color: #a9e5c6;
+}
+
+.auth-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.auth-link-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.auth-link-btn:hover { color: var(--text-primary); }
+.auth-link-btn:disabled { color: var(--text-muted); cursor: not-allowed; }
+.auth-link-btn.accent { color: var(--accent); }
+
+.auth-quick-skip {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.toast-shelf {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 2500;
+}
+.custom-toast {
+  background-color: var(--bg-raised);
+  border: 1px solid var(--hairline-strong);
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 250;
+}
+.sidebar-backdrop.open { display: block; }
+
+@media (max-width: 1024px) {
+  .pos-layout { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .reorder-options-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+  body { height: auto; overflow: auto; }
+  .topbar { padding: 0 16px; }
+  .mobile-menu-btn { display: inline-flex; }
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    z-index: 300;
+    transform: translateX(-100%);
+    transition: transform var(--dur-med) var(--ease);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .main-view { padding: 16px; }
+  .section-header { flex-direction: column; align-items: flex-start; }
+  .form-grid-2 { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================
+   SUBTLE MOTION & ABOUT / CONTACT FOOTER
+   ========================================================== */
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulseStatus {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.tab-pane, .w-tab-pane {
+  animation: fadeSlideUp 220ms var(--ease);
+}
+
+.status-dot {
+  animation: pulseStatus 2.6s ease-in-out infinite;
+}
+
+.custom-toast {
+  animation: toastSlideIn 200ms var(--ease);
+}
+
+.kpi-card, .reorder-card, .warehouse-item-row {
+  transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.kpi-card:hover, .reorder-card:hover, .warehouse-item-row:hover {
+  transform: translateY(-2px);
+  border-color: var(--hairline-strong);
+}
+
+.product-card {
+  transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.product-card:hover {
+  transform: translateY(-2px);
+}
+
+.app-footer {
+  margin-top: 28px;
+  padding: 18px 20px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.app-footer-info h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 3px;
+}
+
+.app-footer-info p {
+  font-size: 12px;
+  color: var(--text-secondary);
+  max-width: 560px;
+}
+
+.app-footer-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.contact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  background-color: var(--bg-page);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: 'IBM Plex Mono', monospace;
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.contact-pill:hover {
+  border-color: var(--accent);
+  background-color: var(--bg-raised);
+  transform: translateY(-1px);
+}
+</style>
+</head>
+<body class="retailer-view" id="appBody">
+
+  <!-- OTP LOGIN OVERLAY -->
+  <div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+        </div>
+        <div class="brand-title">Stock Buddy</div>
+      </div>
+
+      <!-- STEP 1: ROLE + EMAIL -->
+      <div id="authStepPhone">
+        <div class="auth-heading">
+          <h2>Sign in to Stock Buddy</h2>
+          <p>Choose your business type and verify with a one-time email code</p>
+        </div>
+
+        <label class="field-label">Business type</label>
+        <div class="role-selector-grid">
+          <div class="role-choice-card selected" id="roleCardRetailer" onclick="selectAuthRole('retailer')">
+            <div class="role-choice-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>
+              Retailer
+            </div>
+            <div class="role-choice-sub">Kirana, mart, or shop</div>
+          </div>
+          <div class="role-choice-card" id="roleCardWholesaler" onclick="selectAuthRole('wholesaler')">
+            <div class="role-choice-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/></svg>
+              Wholesaler
+            </div>
+            <div class="role-choice-sub">Mandi or stockist</div>
+          </div>
+        </div>
+
+        <label class="field-label">Email address</label>
+        <div class="email-input-group">
+          <div class="input-prefix">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          </div>
+          <input type="email" class="email-input" id="loginEmailInput" placeholder="name@example.com">
+        </div>
+
+        <div class="field-group" style="margin-bottom:16px;">
+          <label class="field-label">Business name (optional)</label>
+          <input type="text" class="field-input" id="loginStoreName" placeholder="Gupta Kirana Mart">
+        </div>
+
+        <div class="auth-status-alert" id="authStatusAlert"></div>
+
+        <button class="btn-accent" style="width:100%;" id="sendOtpBtn" onclick="sendOtp()">
+          Get OTP
+        </button>
+
+        <div class="auth-quick-skip">
+          <span>Previewing locally</span>
+          <button class="auth-link-btn accent" onclick="quickDemoLogin()">Skip to dashboard</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: OTP VERIFICATION -->
+      <div id="authStepOtp" style="display:none;">
+        <div class="auth-heading">
+          <h2>Enter 6-digit code</h2>
+          <p>Sent to <strong id="otpTargetPhone" style="color:var(--text-primary);">name@example.com</strong></p>
+        </div>
+
+        <div class="otp-boxes-row">
+          <input type="text" maxlength="1" class="otp-digit" inputmode="numeric" oninput="handleOtpInput(this, 0)" onkeydown="handleOtpKeydown(event, 0)" onpaste="handleOtpPaste(event)">
+          <input type="text" maxlength="1" class="otp-digit" inputmode="numeric" oninput="handleOtpInput(this, 1)" onkeydown="handleOtpKeydown(event, 1)" onpaste="handleOtpPaste(event)">
+          <input type="text" maxlength="1" class="otp-digit" inputmode="numeric" oninput="handleOtpInput(this, 2)" onkeydown="handleOtpKeydown(event, 2)" onpaste="handleOtpPaste(event)">
+          <input type="text" maxlength="1" class="otp-digit" inputmode="numeric" oninput="handleOtpInput(this, 3)" onkeydown="handleOtpKeydown(event, 3)" onpaste="handleOtpPaste(event)">
+          <input type="text" maxlength="1" class="otp-digit" inputmode="numeric" oninput="handleOtpInput(this, 4)" onkeydown="handleOtpKeydown(event, 4)" onpaste="handleOtpPaste(event)">
+          <input type="text" maxlength="1" class="otp-digit" inputmode="numeric" oninput="handleOtpInput(this, 5)" onkeydown="handleOtpKeydown(event, 5)" onpaste="handleOtpPaste(event)">
+        </div>
+
+        <div class="auth-status-alert" id="otpStatusAlert"></div>
+
+        <div class="auth-meta-row">
+          <button class="auth-link-btn" onclick="backToPhoneStep()">Change email</button>
+          <button class="auth-link-btn accent" id="resendOtpBtn" onclick="resendOtp()" disabled>Resend in 30s</button>
+        </div>
+
+        <button class="btn-accent" style="width:100%;" id="verifyOtpBtn" onclick="verifyOtp()">
+          Verify and continue
+        </button>
+
+        <div class="auth-quick-skip">
+          <span>Check inbox or spam</span>
+          <button class="auth-link-btn accent" onclick="quickDemoLogin()">Skip to dashboard</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand-wrapper">
+      <button class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Menu">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+      </button>
+      <div class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      </div>
+      <div class="brand-title">Stock Buddy</div>
+    </div>
+
+    <div class="topbar-right">
+      <button class="lang-toggle-btn" id="langToggleBtn" onclick="toggleLanguage()">
+        EN / हिंदी
+      </button>
+
+      <div class="mode-switcher-container">
+        <button class="mode-btn active" id="retailerModeBtn" onclick="setMode('retailer')">Retailer</button>
+        <button class="mode-btn" id="wholesalerModeBtn" onclick="setMode('wholesaler')">Wholesaler</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar()"></div>
+
+  <div class="app-container">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="appSidebar">
+      <div>
+        <div class="profile-card">
+          <div class="profile-avatar" id="sidebarAvatar">GK</div>
+          <div style="min-width:0;">
+            <div style="font-weight:500; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="sidebarStoreName">Gupta Kirana Mart</div>
+            <div style="font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="sidebarRoleTag">Retailer • Ward 4 Market</div>
+          </div>
+        </div>
+
+        <div class="nav-group" id="retailerNav">
+          <div class="nav-label">Store</div>
+          <a class="nav-link active" id="nav-pos" onclick="showTab('pos', this)">
+            <div class="nav-link-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>
+              <span data-i18n="navPos">Billing</span>
+            </div>
+          </a>
+          <a class="nav-link" id="nav-inventory" onclick="showTab('inventory', this)">
+            <div class="nav-link-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+              <span data-i18n="navStock">Stock register</span>
+            </div>
+            <span class="nav-meta alert" id="lowStockCountBadge">2 low</span>
+          </a>
+          <a class="nav-link" id="nav-discovery" onclick="showTab('discovery', this)">
+            <div class="nav-link-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span data-i18n="navHub">Wholesaler hub</span>
+            </div>
+          </a>
+          <a class="nav-link" id="nav-history" onclick="showTab('history', this)">
+            <div class="nav-link-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+              <span data-i18n="navHistory">Bill history</span>
+            </div>
+          </a>
+          <div id="unlockedWholesalerNavGroup" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--hairline);">
+            <div class="nav-label" id="unlockedStoresLabel">Connected warehouses</div>
+            <div id="unlockedWholesalerNavList" style="display:flex; flex-direction:column; gap:2px;"></div>
+          </div>
+        </div>
+
+        <div class="nav-group" id="wholesalerNav" style="display:none;">
+          <div class="nav-label" data-i18n="wNavLabel">Mandi operations</div>
+          <a class="nav-link active" id="nav-w-orders" onclick="showTab('w-orders', this)">
+            <div class="nav-link-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+              <span data-i18n="wNavOrders">Incoming orders</span>
+            </div>
+            <span class="nav-meta" id="incomingOrdersCount">1</span>
+          </a>
+          <a class="nav-link" id="nav-w-stock" onclick="showTab('w-stock', this)">
+            <div class="nav-link-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+              <span data-i18n="wNavStock">Warehouse stock</span>
+            </div>
+          </a>
+          <a class="nav-link" id="nav-w-network" onclick="showTab('w-network', this)">
+            <div class="nav-link-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span data-i18n="wNavRetailers">Retailers</span>
+            </div>
+          </a>
+          <a class="nav-link" id="nav-w-commission" onclick="showTab('w-commission', this)">
+            <div class="nav-link-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12"/><path d="M6 8h12"/><path d="m6 13 8.5 8"/><path d="M6 13h3"/><path d="M9 13c6.667 0 6.667-10 0-10"/></svg>
+              <span data-i18n="wNavRevenue">Platform revenue</span>
+            </div>
+          </a>
+        </div>
+      </div>
+
+      <div class="sidebar-footer-box">
+        <div class="status-row">
+          <span class="status-dot"></span>
+          <span data-i18n="syncOnline">Sync online</span>
+        </div>
+        <button class="sidebar-action-btn" onclick="openAboutContactModal()" data-i18n="navAboutContact">About &amp; Contact</button>
+        <button class="sidebar-action-btn" onclick="resetDemoState()" data-i18n="resetDemoBtn">Reset sample data</button>
+        <button class="sidebar-action-btn danger" onclick="logoutUser()" data-i18n="signOutBtn">Sign out</button>
+      </div>
+    </aside>
+
+    <!-- MAIN VIEW -->
+    <main class="main-view">
+
+      <!-- RETAILER DASHBOARD -->
+      <div class="retailer-dashboard">
+        
+        <!-- TAB 1: BILLING & STOCK -->
+        <div id="tab-pos" class="tab-pane">
+          <div class="section-header">
+            <div>
+              <h1 class="section-title" data-i18n="posTitle">Counter billing</h1>
+              <p class="section-subtitle" data-i18n="posSubtitle">Each completed bill deducts item quantities from your live stock ledger</p>
+            </div>
+            <button class="btn-secondary" onclick="triggerDemoSale()" data-i18n="demoBtn">
+              Load sample bill
+            </button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-tag" data-i18n="kpiSales">Today's sales</div>
+              <div class="kpi-val" id="kpiRetailerRevenue">₹4,850</div>
+              <div class="kpi-sub"><span class="kpi-delta">+22%</span> <span data-i18n="vsYesterday">vs yesterday</span></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-tag" data-i18n="kpiDispatches">Units sold</div>
+              <div class="kpi-val" id="kpiItemsSold">46</div>
+              <div class="kpi-sub" id="kpiBillsSub">Across 18 customer bills</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-tag" data-i18n="kpiLow">Low stock items</div>
+              <div class="kpi-val" id="kpiLowStock">2</div>
+              <div class="kpi-sub" id="kpiLowStockNames">Wheat Flour and Toor Dal</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-tag" data-i18n="kpiSavings">Mandi savings</div>
+              <div class="kpi-val" id="kpiProjectedSavings">₹1,420</div>
+              <div class="kpi-sub" data-i18n="viaHub">Saved vs offline stockists</div>
+            </div>
+          </div>
+
+          <div class="pos-layout">
+            <div class="pos-catalog-panel">
+              <div class="search-wrap">
+                <span class="search-icon">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </span>
+                <input type="text" class="search-input" id="posSearch" placeholder="Search or ask AI (e.g. 'gehu', 'chai', '2 kg atta', 'low stock')" oninput="filterCatalog()" onkeydown="if(event.key==='Enter') handleAiSearchEnter()">
+              </div>
+              <div id="aiSearchBanner" style="display:none; margin-bottom:10px; padding:8px 12px; background-color:var(--positive-soft); border:1px solid rgba(52,199,123,0.28); border-radius:var(--radius-control); font-size:12px; color:var(--text-primary); align-items:center; justify-content:space-between; gap:10px;"></div>
+
+              <div class="cat-pill-container">
+                <button class="cat-pill active" onclick="filterCategory('All', this)" data-i18n="catAll">All items</button>
+                <button class="cat-pill" onclick="filterCategory('Grains', this)" data-i18n="catGrains">Grains &amp; flours</button>
+                <button class="cat-pill" onclick="filterCategory('Pulses', this)" data-i18n="catPulses">Pulses &amp; dals</button>
+                <button class="cat-pill" onclick="filterCategory('Dairy', this)" data-i18n="catDairy">Dairy &amp; ghee</button>
+                <button class="cat-pill" onclick="filterCategory('Oils', this)" data-i18n="catOils">Oils &amp; spices</button>
+                <button class="cat-pill" onclick="filterCategory('FMCG', this)" data-i18n="catFmcg">Snacks &amp; packaged</button>
+              </div>
+
+              <div class="product-matrix" id="posProductMatrix"></div>
+            </div>
+
+            <div class="pos-cart-panel">
+              <div class="cart-header">
+                <div class="cart-title" data-i18n="cartTitle">Current bill</div>
+                <div class="invoice-tag" id="invoiceNumber">INV-9824</div>
+              </div>
+
+              <div class="cart-items-container" id="cartContainer"></div>
+
+              <div class="cart-summary">
+                <div class="summary-line">
+                  <span data-i18n="subtotal">Subtotal</span>
+                  <span id="cartSubtotal">₹0</span>
+                </div>
+                <div class="summary-line">
+                  <span data-i18n="gstIncluded">Taxes</span>
+                  <span id="cartTax">Included</span>
+                </div>
+                <div class="summary-line grand">
+                  <span data-i18n="grandTotal">Total</span>
+                  <span id="cartGrandTotal">₹0</span>
+                </div>
+              </div>
+
+              <div class="cart-footer">
+                <button class="btn-accent" style="width:100%;" onclick="executeCheckout()">
+                  <span data-i18n="checkoutBtn">Complete bill &amp; deduct stock</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="discovery-container" id="smartDiscoverySection"></div>
+        </div>
+
+        <!-- TAB 2: STOCK REGISTER -->
+        <div id="tab-inventory" class="tab-pane" style="display:none;">
+          <div class="section-header">
+            <div>
+              <h1 class="section-title" data-i18n="stockTitle">Stock register</h1>
+              <p class="section-subtitle" data-i18n="stockSub">Current shop quantities and minimum reorder thresholds</p>
+            </div>
+            <button class="btn-primary" onclick="openAddStockModal()" data-i18n="stockAddBtn">Receive stock or add item</button>
+          </div>
+
+          <div class="panel-card">
+            <div class="table-scroll">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="thProduct">Product</th>
+                    <th data-i18n="thCategory">Category</th>
+                    <th data-i18n="thInStock">In stock</th>
+                    <th data-i18n="thAlertThresh">Alert threshold</th>
+                    <th data-i18n="thStatus">Status</th>
+                    <th data-i18n="thRate">Rate</th>
+                    <th data-i18n="thAction">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="inventoryTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: WHOLESALER HUB -->
+        <div id="tab-discovery" class="tab-pane" style="display:none;">
+          <div class="section-header">
+            <div>
+              <h1 class="section-title" data-i18n="hubTitle">Wholesaler hub</h1>
+              <p class="section-subtitle" data-i18n="hubSub">Connect directly to verified mandi warehouses with a one-time unlock fee and order at bulk rates</p>
+            </div>
+          </div>
+          <div class="reorder-options-grid" id="wholesalerDiscoveryList"></div>
+        </div>
+
+        <!-- TAB 4: BILL HISTORY -->
+        <div id="tab-history" class="tab-pane" style="display:none;">
+          <div class="section-header">
+            <div>
+              <h1 class="section-title" data-i18n="historyTitle">Bill history</h1>
+              <p class="section-subtitle" data-i18n="historySub">Completed customer invoices and automated stock deductions</p>
+            </div>
+          </div>
+          <div class="panel-card">
+            <div class="table-scroll">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="thBillId">Bill ID</th>
+                    <th data-i18n="thTime">Time</th>
+                    <th data-i18n="thItems">Items</th>
+                    <th data-i18n="thQty">Quantity</th>
+                    <th data-i18n="thAmount">Amount</th>
+                    <th data-i18n="thLedger">Ledger</th>
+                  </tr>
+                </thead>
+                <tbody id="billHistoryTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel-card" style="margin-top:20px;">
+            <div style="padding:14px 18px; border-bottom:1px solid var(--hairline); display:flex; justify-content:space-between; align-items:center;">
+              <span id="wholesaleBillsHeading" style="font-size:15px; font-weight:600;">Wholesale bulk order bills</span>
+              <span style="font-size:12px; color:var(--text-muted);" id="wholesaleBillsSub">Saved B2B warehouse invoices</span>
+            </div>
+            <div class="table-scroll">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="thBillId">Bill ID</th>
+                    <th data-i18n="thTime">Time</th>
+                    <th data-i18n="thWholesaler">Wholesaler</th>
+                    <th data-i18n="thItems">Items</th>
+                    <th data-i18n="thAmount">Amount</th>
+                    <th data-i18n="thReceipt">Receipt</th>
+                  </tr>
+                </thead>
+                <tbody id="wholesaleBillsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: CONNECTED WHOLESALER STORE -->
+        <div id="tab-wholesaler-store" class="tab-pane" style="display:none;"></div>
+
+      </div>
+
+      <!-- WHOLESALER DASHBOARD -->
+      <div class="wholesaler-dashboard">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title" data-i18n="wTitle">Agrawal Wholesale Mandi</h1>
+            <p class="section-subtitle" data-i18n="wSubtitle">Fulfill incoming retail orders and review platform settlement payouts</p>
+          </div>
+          <span class="section-tag" data-i18n="wVerifiedTag">Verified Tier-1 supplier</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-tag" data-i18n="wKpiTurnover">B2B order turnover</div>
+            <div class="kpi-val" id="kpiWholesaleRev">₹24,050</div>
+            <div class="kpi-sub" data-i18n="wKpiTurnoverSub">Across connected retail shops</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-tag" data-i18n="wKpiPending">Pending dispatch</div>
+            <div class="kpi-val" id="kpiActiveOrders">1</div>
+            <div class="kpi-sub" data-i18n="wKpiPendingSub">Ready for dispatch today</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-tag" data-i18n="wKpiFee">Platform fee (2.5%)</div>
+            <div class="kpi-val" id="kpiPlatformCommission">₹601.25</div>
+            <div class="kpi-sub" data-i18n="wKpiFeeSub">Calculated on wholesale orders</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-tag" data-i18n="wKpiCap">Warehouse capacity</div>
+            <div class="kpi-val">84%</div>
+            <div class="kpi-sub" data-i18n="wKpiCapSub">42 metric tons in stock</div>
+          </div>
+        </div>
+
+        <div id="tab-w-orders" class="w-tab-pane">
+          <div class="panel-card">
+            <div class="table-scroll">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="thOrderId">Order ID</th>
+                    <th data-i18n="thRetailer">Retailer</th>
+                    <th data-i18n="thItemQty">Item &amp; bulk quantity</th>
+                    <th data-i18n="thOrderVal">Order value</th>
+                    <th data-i18n="thFee">Platform fee (2.5%)</th>
+                    <th data-i18n="thStatus">Status</th>
+                    <th data-i18n="thAction">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="wholesalerOrdersTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-w-stock" class="w-tab-pane" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; flex-wrap:wrap;">
+            <span class="section-subtitle" style="margin-top:0;" data-i18n="wStockSub">Published mandi bulk rates and available warehouse stock</span>
+            <button class="btn-primary" onclick="addMandiSupply()" data-i18n="wLogArrivalBtn">Log mandi arrival (+500)</button>
+          </div>
+          <div class="panel-card">
+            <div class="table-scroll">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="thProduct">Product</th>
+                    <th data-i18n="thMandiRate">Mandi rate</th>
+                    <th data-i18n="thMarketAvg">Market average</th>
+                    <th data-i18n="thRetailMargin">Retailer margin</th>
+                    <th data-i18n="thWarehouseStock">Warehouse stock</th>
+                    <th data-i18n="thAction">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="wholesalerCatalogTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-w-network" class="w-tab-pane" style="display:none;">
+          <div class="panel-card">
+            <div class="table-scroll">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="thStoreName">Store name</th>
+                    <th data-i18n="thMarketArea">Market area</th>
+                    <th data-i18n="thMonthlyVol">Monthly volume</th>
+                    <th data-i18n="thSettlement">Settlement</th>
+                    <th data-i18n="thRepeatRate">Repeat rate</th>
+                    <th data-i18n="thPlan">Plan</th>
+                  </tr>
+                </thead>
+                <tbody id="connectedRetailersTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-w-commission" class="w-tab-pane" style="display:none;">
+          <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="kpi-card">
+              <div class="kpi-tag" data-i18n="wRevSubs">Retail subscriptions</div>
+              <div class="kpi-val">₹24,750</div>
+              <div class="kpi-sub" data-i18n="wRevSubsSub">250 retailers at ₹99/mo</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-tag" data-i18n="wRevComm">Order commissions</div>
+              <div class="kpi-val" id="revCommissionTotal">₹601.25</div>
+              <div class="kpi-sub" data-i18n="wRevCommSub">2.5% fee on bulk orders</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-tag" data-i18n="wRevListings">Supplier listings</div>
+              <div class="kpi-val">₹9,980</div>
+              <div class="kpi-sub" data-i18n="wRevListingsSub">20 wholesalers at ₹499/mo</div>
+            </div>
+          </div>
+          <div class="panel-card">
+            <div class="table-scroll">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="thOrderId">Order ID</th>
+                    <th data-i18n="thRetailerBuyer">Retailer buyer</th>
+                    <th data-i18n="thGrossVal">Gross value</th>
+                    <th data-i18n="thFee">Platform fee (2.5%)</th>
+                    <th data-i18n="thPayout">Wholesaler payout</th>
+                    <th data-i18n="thSettlement">Settlement</th>
+                  </tr>
+                </thead>
+                <tbody id="commissionLedgerTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABOUT US & CONTACT US FOOTER -->
+      <footer class="app-footer">
+        <div class="app-footer-info">
+          <h4 data-i18n="footerAboutTitle">About Stock Buddy</h4>
+          <p data-i18n="footerAboutDesc">Stock Buddy connects local kirana stores, marts, and regional mandi wholesalers on one real-time billing and bulk procurement ledger.</p>
+        </div>
+        <div class="app-footer-contact">
+          <a class="contact-pill" href="tel:7880288109">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            7880288109
+          </a>
+          <a class="contact-pill" href="mailto:stockbuddy21@gmail.com">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            stockbuddy21@gmail.com
+          </a>
+          <button class="btn-secondary btn-sm" onclick="openAboutContactModal()" data-i18n="footerMoreBtn">About &amp; Contact</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- RECEIVE STOCK / ADD PRODUCT MODAL -->
+  <div class="modal-backdrop" id="stockModal" onclick="closeStockModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">Receive stock or add product</div>
+        <button class="modal-close" onclick="closeStockModal()" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-tab-row">
+        <button class="modal-tab-btn active" id="mTabRestock" onclick="switchStockModalMode('restock')">Restock existing</button>
+        <button class="modal-tab-btn" id="mTabNew" onclick="switchStockModalMode('new')">Add new product</button>
+      </div>
+
+      <div id="stockModeRestock">
+        <div class="field-group">
+          <label class="field-label">Product</label>
+          <select class="field-select" id="modalRestockSelect"></select>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Quantity received</label>
+          <input type="number" class="field-input" id="modalRestockQty" value="25" min="1">
+        </div>
+        <button class="btn-accent" style="width:100%; margin-top:8px;" onclick="submitRestock()">
+          Confirm stock entry
+        </button>
+      </div>
+
+      <div id="stockModeNew" style="display:none;">
+        <div class="field-group">
+          <label class="field-label">Product name</label>
+          <input type="text" class="field-input" id="newProdName" placeholder="Fortune Sunflower Oil (1L)">
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label">Category</label>
+            <select class="field-select" id="newProdCategory">
+              <option value="Grains">Grains</option>
+              <option value="Pulses">Pulses</option>
+              <option value="Dairy">Dairy</option>
+              <option value="FMCG">FMCG</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Unit</label>
+            <select class="field-select" id="newProdUnit">
+              <option value="kg">kg</option>
+              <option value="pcs">pcs</option>
+              <option value="pkt">pkt</option>
+              <option value="ltr">ltr</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label">Retail price (₹)</label>
+            <input type="number" class="field-input" id="newProdPrice" placeholder="145" min="1">
+          </div>
+          <div class="field-group">
+            <label class="field-label">Opening stock</label>
+            <input type="number" class="field-input" id="newProdStock" placeholder="20" min="0">
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Alert threshold</label>
+          <input type="number" class="field-input" id="newProdMin" value="5" min="1">
+        </div>
+        <button class="btn-accent" style="width:100%; margin-top:8px;" onclick="submitNewProduct()">
+          Add product
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- THERMAL RECEIPT MODAL (PAPER MOMENT) -->
+  <div class="modal-backdrop" id="receiptModal">
+    <div class="thermal-receipt">
+      <div class="receipt-header">
+        <div class="receipt-title" id="receiptStoreTitle">GUPTA KIRANA STORE</div>
+        <div style="font-size:11px; color:#5e554a; margin-top:2px;">Main Road, Shop 12, Ward 4</div>
+        <div style="font-size:11px; color:#7b7266; margin-top:4px;" id="receiptTimestamp">INV-9824</div>
+      </div>
+      <div id="receiptItems"></div>
+      <div class="receipt-total">
+        <div class="receipt-line">
+          <span>NET PAYABLE</span>
+          <span id="receiptTotalAmount">₹0</span>
+        </div>
+      </div>
+      <div class="receipt-qr-box">
+        <svg width="60" height="60" viewBox="0 0 29 29" style="flex-shrink:0; border:1px solid #d5cdc0; padding:3px; background:#fff;">
+          <rect width="29" height="29" fill="#fff"/>
+          <path fill="#1f1b16" d="M2 2h7v7H2zm1 1v5h5V3zm1 1h3v3H4zm16-2h7v7h-7zm1 1v5h5V3zm1 1h3v3h-3zM2 20h7v7H2zm1 1v5h5v-5zm1 1h3v3H4zm7-19h2v2h-2zm4 0h2v4h-2zm-3 4h2v2h-2zm-2 3h4v2h-4zm5 1h3v2h-3zm-9 2h3v2H6zm5 1h2v3h-2zm3 1h5v2h-5zm6-2h2v4h-2zm3 2h2v3h-2zm-12 3h2v2h-2zm4 1h2v3h-2zm3 0h3v2h-3zm4 2h3v3h-3zm-8 3h4v2h-4zm5 1h2v2h-2zm3 1h4v2h-4zm-6 3h2v2h-2zm4 0h3v2h-3z"/>
+        </svg>
+        <div style="font-size:11px; line-height:1.4; color:#3d372f;">
+          <strong>Scan to pay via UPI</strong><br>
+          <span style="color:#16a34a; font-weight:600;" id="receiptUpiAmt">Pay ₹0</span><br>
+          <span style="color:#7b7266;">stockbuddy@upi</span>
+        </div>
+      </div>
+      <div style="text-align:center; font-size:11px; color:#7b7266; margin-top:12px;">
+        Stock ledger updated automatically
+      </div>
+      <div class="receipt-actions">
+        <button class="btn-receipt-primary" onclick="shareWhatsApp()">Share on WhatsApp</button>
+        <button class="btn-receipt-secondary" onclick="closeReceipt()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL: ONE-TIME WHOLESALER UNLOCK PAYMENT
+       ======================================================== -->
+  <div class="modal-backdrop" id="unlockWholesalerModal">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-header">
+        <div>
+          <span class="unlock-badge locked" style="margin-bottom:6px;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            <span id="unlockBadgeLabel">One-time warehouse connection</span>
+          </span>
+          <h3 id="unlockModalTitle" style="font-size:17px; font-weight:600;">Unlock warehouse</h3>
+          <p id="unlockModalSub" style="font-size:12px; color:var(--text-muted); margin-top:2px;"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('unlockWholesalerModal')" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="unlock-fee-box">
+        <div>
+          <div id="unlockFeeLabel" style="font-size:12px; color:var(--text-muted);">One-time connection fee</div>
+          <div id="unlockFeeNote" style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Recover in 5–7 bulk orders, then save for life</div>
+        </div>
+        <div class="mono" id="unlockFeeAmount" style="font-size:24px; font-weight:600; color:var(--accent);">₹4,499</div>
+      </div>
+
+      <ul class="unlock-perks-list" id="unlockPerksList">
+        <li>
+          <svg width="16" height="16" style="color:var(--accent); flex-shrink:0; margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span><strong>Direct mandi rates (10–14% cheaper):</strong> Save ₹450–₹1,200 per lot vs. local brokers</span>
+        </li>
+        <li>
+          <svg width="16" height="16" style="color:var(--accent); flex-shrink:0; margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span><strong>Live godown stock & bulk cart:</strong> Open this supplier's full warehouse & order anytime</span>
+        </li>
+        <li>
+          <svg width="16" height="16" style="color:var(--accent); flex-shrink:0; margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span><strong>Instant UPI settlement &amp; same-day dispatch:</strong> Pay once now — zero monthly fee forever</span>
+        </li>
+      </ul>
+
+      <div style="display:flex; gap:10px;">
+        <button class="btn-secondary" style="flex:1; height:40px;" onclick="closeModal('unlockWholesalerModal')" id="unlockCancelBtn">Cancel</button>
+        <button class="btn-accent" style="flex:2;" onclick="confirmUnlockWholesaler()" id="unlockPayBtn">Pay ₹4,499 & open warehouse</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL: WHOLESALER STORE / WAREHOUSE LEFT DRAWER
+       ======================================================== -->
+  <div class="modal-backdrop left-drawer" id="warehouseModal" onclick="if(event.target===this) closeModal('warehouseModal')">
+    <div class="warehouse-modal-box">
+      <div class="warehouse-modal-header">
+        <div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h3 id="warehouseTitle" style="font-size:18px; font-weight:600;">Warehouse Store</h3>
+            <span class="unlock-badge unlocked" id="warehouseUnlockedTag">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              Unlocked partner
+            </span>
+          </div>
+          <div class="warehouse-meta-strip" id="warehouseMetaStrip"></div>
+        </div>
+        <button class="modal-close" onclick="closeModal('warehouseModal')" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="warehouse-split-body">
+        <div class="warehouse-catalog-col">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span id="warehouseCatalogTitle" style="font-size:13px; font-weight:600; color:var(--text-secondary);">Live warehouse inventory</span>
+            <span class="mono" id="warehouseSkuCount" style="font-size:12px; color:var(--text-muted);">0 SKUs</span>
+          </div>
+          <div id="warehouseCatalogList" style="display:flex; flex-direction:column; gap:10px;"></div>
+        </div>
+
+        <div class="warehouse-cart-col">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid var(--hairline);">
+            <span id="warehouseOrderTitle" style="font-size:14px; font-weight:600;">Bulk order column</span>
+            <span class="mono" id="warehouseCartBadge" style="font-size:12px; color:var(--accent);">0 items</span>
+          </div>
+
+          <div class="warehouse-cart-list" id="warehouseCartList"></div>
+
+          <div style="border-top:1px solid var(--hairline); padding-top:14px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:6px;">
+              <span id="warehouseSavingsLabel">Savings vs offline mandi</span>
+              <span class="mono" id="warehouseSavingsVal" style="color:var(--accent);">₹0</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:8px;">
+              <span id="warehouseFeeLabel">Platform fee (2.5%)</span>
+              <span class="mono" id="warehouseFeeVal">₹0</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:16px; font-weight:600; margin-bottom:14px;">
+              <span id="warehouseTotalLabel">Order total</span>
+              <span class="mono" id="warehouseTotalVal">₹0</span>
+            </div>
+            <button class="btn-accent" style="width:100%;" id="warehouseCheckoutBtn" onclick="checkoutWarehouseCart()">Place bulk order</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL: ABOUT US & CONTACT US
+       ======================================================== -->
+  <div class="modal-backdrop" id="aboutContactModal" onclick="if(event.target===this) closeModal('aboutContactModal')">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" data-i18n="aboutModalTitle">About Stock Buddy &amp; Contact</h3>
+          <p style="font-size:12px; color:var(--text-muted); margin-top:2px;" data-i18n="aboutModalSub">Retail billing, live stock ledger &amp; direct mandi wholesale network</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('aboutContactModal')" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div style="font-size:13px; color:var(--text-secondary); line-height:1.6; margin-bottom:16px;" data-i18n="aboutBody">
+        Stock Buddy helps kirana shops, supermarkets, and marts automate counter billing with instant stock deduction, while connecting them directly to verified regional wholesalers for lower bulk rates and faster dispatch.
+      </div>
+
+      <div class="price-comparison-box" style="margin-bottom:16px; gap:10px;">
+        <div class="comparison-row" style="align-items:center;">
+          <span data-i18n="contactPhoneLabel">Support &amp; onboarding phone</span>
+          <a class="mono" href="tel:7880288109" style="color:var(--accent); text-decoration:none; font-weight:600;">7880288109</a>
+        </div>
+        <div class="comparison-row" style="align-items:center;">
+          <span data-i18n="contactEmailLabel">Business email</span>
+          <a class="mono" href="mailto:stockbuddy21@gmail.com" style="color:var(--accent); text-decoration:none; font-weight:600;">stockbuddy21@gmail.com</a>
+        </div>
+      </div>
+
+      <button class="btn-primary" style="width:100%;" onclick="closeModal('aboutContactModal')" data-i18n="closeBtn">Close</button>
+    </div>
+  </div>
+
+  <div class="toast-shelf" id="toastShelf"></div>
+
+<script>
+const STORAGE_KEY = 'stockbuddy_unslop_v1';
+let currentMode = 'retailer';
+let currentCategory = 'All';
+let currentLang = 'en';
+
+const I18N = {
+  en: {
+    navPos: 'Billing',
+    navStock: 'Stock register',
+    navHub: 'Wholesaler hub',
+    navHistory: 'Bill history',
+    posTitle: 'Counter billing',
+    posSubtitle: 'Each completed bill deducts item quantities from your live stock ledger',
+    demoBtn: 'Load sample bill',
+    kpiSales: "Today's sales",
+    vsYesterday: 'vs yesterday',
+    kpiDispatches: 'Units sold',
+    kpiLow: 'Low stock items',
+    kpiSavings: 'Mandi savings',
+    viaHub: 'Saved vs offline stockists',
+    catAll: 'All items',
+    catGrains: 'Grains & flours',
+    catPulses: 'Pulses & dals',
+    catDairy: 'Dairy & ghee',
+    catFmcg: 'Snacks & packaged',
+    cartTitle: 'Current bill',
+    subtotal: 'Subtotal',
+    gstIncluded: 'Taxes',
+    grandTotal: 'Total',
+    checkoutBtn: 'Complete bill & deduct stock',
+    stockTitle: 'Stock register',
+    hubTitle: 'Wholesaler hub',
+    historyTitle: 'Bill history',
+    searchPlaceholder: "Search or ask AI (e.g. 'gehu', 'chai', '2 kg atta', 'low stock')",
+    wNavLabel: 'Mandi operations',
+    wNavOrders: 'Incoming orders',
+    wNavStock: 'Warehouse stock',
+    wNavRetailers: 'Retailers',
+    wNavRevenue: 'Platform revenue',
+    syncOnline: 'Sync online',
+    navAboutContact: 'About & Contact',
+    resetDemoBtn: 'Reset sample data',
+    signOutBtn: 'Sign out',
+    stockSub: 'Current shop quantities and minimum reorder thresholds',
+    stockAddBtn: 'Receive stock or add item',
+    hubSub: 'Connect directly to verified mandi warehouses with a one-time unlock fee and order at bulk rates',
+    historySub: 'Completed customer invoices and automated stock deductions',
+    wTitle: 'Agrawal Wholesale Mandi',
+    wSubtitle: 'Fulfill incoming retail orders and review platform settlement payouts',
+    wVerifiedTag: 'Verified Tier-1 supplier',
+    wKpiTurnover: 'B2B order turnover',
+    wKpiTurnoverSub: 'Across connected retail shops',
+    wKpiPending: 'Pending dispatch',
+    wKpiPendingSub: 'Ready for dispatch today',
+    wKpiFee: 'Platform fee (2.5%)',
+    wKpiFeeSub: 'Calculated on wholesale orders',
+    wKpiCap: 'Warehouse capacity',
+    wKpiCapSub: '42 metric tons in stock',
+    wStockSub: 'Published mandi bulk rates and available warehouse stock',
+    wLogArrivalBtn: 'Log mandi arrival (+500)',
+    wRevSubs: 'Retail subscriptions',
+    wRevSubsSub: '250 retailers at ₹99/mo',
+    wRevComm: 'Order commissions',
+    wRevCommSub: '2.5% fee on bulk orders',
+    wRevListings: 'Supplier listings',
+    wRevListingsSub: '20 wholesalers at ₹499/mo',
+    thProduct: 'Product',
+    thCategory: 'Category',
+    thInStock: 'In stock',
+    thAlertThresh: 'Alert threshold',
+    thStatus: 'Status',
+    thRate: 'Rate',
+    thAction: 'Action',
+    thBillId: 'Bill ID',
+    thTime: 'Time',
+    thItems: 'Items',
+    thQty: 'Quantity',
+    thAmount: 'Amount',
+    thLedger: 'Ledger',
+    thWholesaler: 'Wholesaler',
+    thReceipt: 'Receipt',
+    thOrderId: 'Order ID',
+    thRetailer: 'Retailer',
+    thItemQty: 'Item & bulk quantity',
+    thOrderVal: 'Order value',
+    thFee: 'Platform fee (2.5%)',
+    thMandiRate: 'Mandi rate',
+    thMarketAvg: 'Market average',
+    thRetailMargin: 'Retailer margin',
+    thWarehouseStock: 'Warehouse stock',
+    thStoreName: 'Store name',
+    thMarketArea: 'Market area',
+    thMonthlyVol: 'Monthly volume',
+    thSettlement: 'Settlement',
+    thRepeatRate: 'Repeat rate',
+    thPlan: 'Plan',
+    thRetailerBuyer: 'Retailer buyer',
+    thGrossVal: 'Gross value',
+    thPayout: 'Wholesaler payout',
+    footerAboutTitle: 'About Stock Buddy',
+    footerAboutDesc: 'Stock Buddy connects local kirana stores, marts, and regional mandi wholesalers on one real-time billing and bulk procurement ledger.',
+    footerMoreBtn: 'About & Contact',
+    aboutModalTitle: 'About Stock Buddy & Contact',
+    aboutModalSub: 'Retail billing, live stock ledger & direct mandi wholesale network',
+    aboutBody: 'Stock Buddy helps kirana shops, supermarkets, and marts automate counter billing with instant stock deduction, while connecting them directly to verified regional wholesalers for lower bulk rates and faster dispatch.',
+    contactPhoneLabel: 'Support & onboarding phone',
+    contactEmailLabel: 'Business email',
+    closeBtn: 'Close'
+  },
+  hi: {
+    navPos: 'बिलिंग',
+    navStock: 'स्टॉक रजिस्टर',
+    navHub: 'होलसेलर मंडी हब',
+    navHistory: 'पुराने बिल',
+    posTitle: 'काउंटर बिलिंग',
+    posSubtitle: 'बिल पूरा होते ही दुकान का स्टॉक अपने-आप कम हो जाता है',
+    demoBtn: 'डेमो बिल भरें',
+    kpiSales: 'आज की बिक्री',
+    vsYesterday: 'कल की तुलना में',
+    kpiDispatches: 'बिका हुआ सामान',
+    kpiLow: 'कम स्टॉक वाले सामान',
+    kpiSavings: 'मंडी बचत',
+    viaHub: 'ऑफ़लाइन थोक विक्रेता की तुलना में',
+    catAll: 'सभी सामान',
+    catGrains: 'अनाज और आटा',
+    catPulses: 'दालें',
+    catDairy: 'डेयरी और घी',
+    catOils: 'तेल और मसाले',
+    catFmcg: 'स्नैक्स व अन्य',
+    cartTitle: 'चालू बिल',
+    subtotal: 'उप-योग',
+    gstIncluded: 'कर',
+    grandTotal: 'कुल राशि',
+    checkoutBtn: 'बिल बनाएं और स्टॉक घटाएं',
+    stockTitle: 'स्टॉक रजिस्टर',
+    hubTitle: 'होलसेलर मंडी हब',
+    historyTitle: 'बिल रिकॉर्ड',
+    searchPlaceholder: "AI से खोजें (जैसे 'गेहूं', 'चाय', '2 kg atta', 'low stock')",
+    wNavLabel: 'मंडी संचालन',
+    wNavOrders: 'आने वाले ऑर्डर',
+    wNavStock: 'वेयरहाउस स्टॉक',
+    wNavRetailers: 'जुड़े रिटेलर',
+    wNavRevenue: 'प्लेटफ़ॉर्म कमाई',
+    syncOnline: 'ऑनलाइन सिंक चालू',
+    navAboutContact: 'हमारे बारे में व संपर्क',
+    resetDemoBtn: 'डेमो डेटा रीसेट करें',
+    signOutBtn: 'साइन आउट',
+    stockSub: 'दुकान का मौजूदा स्टॉक और कम स्टॉक अलर्ट सीमा',
+    stockAddBtn: 'स्टॉक जोड़ें या नया सामान लिखें',
+    hubSub: 'एक बार कनेक्शन शुल्क देकर सीधे वेरिफ़ाइड मंडी वेयरहाउस से थोक भाव में ऑर्डर करें',
+    historySub: 'पूरे हो चुके ग्राहक बिल और अपने-आप घटे हुए स्टॉक का रिकॉर्ड',
+    wTitle: 'अग्रवाल होलसेल मंडी',
+    wSubtitle: 'रिटेल दुकानों के थोक ऑर्डर पूरे करें और प्लेटफ़ॉर्म सेटलमेंट देखें',
+    wVerifiedTag: 'वेरिफ़ाइड टियर-1 सप्लायर',
+    wKpiTurnover: 'B2B ऑर्डर टर्नओवर',
+    wKpiTurnoverSub: 'जुड़ी हुई रिटेल दुकानों से',
+    wKpiPending: 'लंबित डिस्पैच',
+    wKpiPendingSub: 'आज भेजने के लिए तैयार',
+    wKpiFee: 'प्लेटफ़ॉर्म शुल्क (2.5%)',
+    wKpiFeeSub: 'थोक ऑर्डर पर लागू',
+    wKpiCap: 'वेयरहाउस क्षमता',
+    wKpiCapSub: '42 मीट्रिक टन स्टॉक उपलब्ध',
+    wStockSub: 'मंडी के थोक भाव और गोदाम में उपलब्ध स्टॉक',
+    wLogArrivalBtn: 'नई मंडी आवक जोड़ें (+500)',
+    wRevSubs: 'रिटेल सब्सक्रिप्शन',
+    wRevSubsSub: '250 दुकानें ₹99/माह पर',
+    wRevComm: 'ऑर्डर कमीशन',
+    wRevCommSub: 'थोक ऑर्डर पर 2.5% शुल्क',
+    wRevListings: 'सप्लायर लिस्टिंग',
+    wRevListingsSub: '20 होलसेलर ₹499/माह पर',
+    thProduct: 'सामान',
+    thCategory: 'श्रेणी',
+    thInStock: 'मौजूदा स्टॉक',
+    thAlertThresh: 'अलर्ट सीमा',
+    thStatus: 'स्थिति',
+    thRate: 'भाव',
+    thAction: 'कार्रवाई',
+    thBillId: 'बिल आईडी',
+    thTime: 'समय',
+    thItems: 'सामान',
+    thQty: 'मात्रा',
+    thAmount: 'राशि',
+    thLedger: 'खाता',
+    thWholesaler: 'होलसेलर',
+    thReceipt: 'रसीद',
+    thOrderId: 'ऑर्डर आईडी',
+    thRetailer: 'रिटेलर',
+    thItemQty: 'सामान व थोक मात्रा',
+    thOrderVal: 'ऑर्डर मूल्य',
+    thFee: 'प्लेटफ़ॉर्म शुल्क (2.5%)',
+    thMandiRate: 'मंडी भाव',
+    thMarketAvg: 'बाज़ार औसत',
+    thRetailMargin: 'रिटेलर मुनाफ़ा',
+    thWarehouseStock: 'गोदाम स्टॉक',
+    thStoreName: 'दुकान का नाम',
+    thMarketArea: 'बाज़ार क्षेत्र',
+    thMonthlyVol: 'मासिक खरीद',
+    thSettlement: 'भुगतान',
+    thRepeatRate: 'दोहराव दर',
+    thPlan: 'प्लान',
+    thRetailerBuyer: 'खरीददार रिटेलर',
+    thGrossVal: 'कुल मूल्य',
+    thPayout: 'होलसेलर भुगतान',
+    footerAboutTitle: 'Stock Buddy के बारे में',
+    footerAboutDesc: 'Stock Buddy स्थानीय किराना दुकानों, मार्ट और क्षेत्रीय मंडी होलसेलर्स को एक लाइव बिलिंग और थोक खरीद खाते पर जोड़ता है।',
+    footerMoreBtn: 'हमारे बारे में व संपर्क',
+    aboutModalTitle: 'Stock Buddy के बारे में और संपर्क करें',
+    aboutModalSub: 'रिटेल बिलिंग, लाइव स्टॉक खाता और सीधा मंडी नेटवर्क',
+    aboutBody: 'Stock Buddy किराना दुकानों और सुपरमार्केट्स को काउंटर बिलिंग के साथ अपने-आप स्टॉक घटाने में मदद करता है, और सस्ते थोक भाव व तेज़ डिलीवरी के लिए सीधे वेरिफ़ाइड होलसेलर्स से जोड़ता है।',
+    contactPhoneLabel: 'सपोर्ट व ऑनबोर्डिंग फ़ोन',
+    contactEmailLabel: 'बिज़नेस ईमेल',
+    closeBtn: 'बंद करें'
+  }
+};
+
+const HI_PRODUCTS = {
+  "Wheat Flour (Atta)": "गेहूं का आटा",
+  "Basmati Rice Super": "बासमती चावल (सुपर)",
+  "Toor Dal Desi": "तूर दाल देसी",
+  "Moong Dal Washed": "धुली मूंग दाल",
+  "Amul Pure Cow Ghee": "अमूल गाय का घी",
+  "Fresh Dairy Milk": "ताज़ा डेयरी दूध",
+  "Parle-G Gold Biscuit": "पारले-जी गोल्ड बिस्कुट",
+  "Maggi 2-Min Noodles": "मैगी नूडल्स",
+  "Tata Iodized Salt": "टाटा आयोडीन नमक",
+  "Wheat Flour (Atta) - MP Sharbati": "गेहूं का आटा - MP शरबती",
+  "Toor Dal Premium Desi": "तूर दाल प्रीमियम देसी",
+  "Basmati Rice Steam Kolam": "बासमती चावल स्टीम कोलम",
+  "Amul Pure Cow Ghee (Bulk Pack)": "अमूल शुद्ध घी (थोक पैक)",
+  "Moong Dal Washed (Grade A)": "धुली मूंग दाल (ग्रेड A)",
+  "Tata Iodized Salt (Bale)": "टाटा नमक (थोक बोरी)",
+  "Sona Masoori Rice (Aged)": "सोना मसूरी चावल (पुराना)",
+  "Fresh Dairy Milk Crate (24 pkt)": "ताज़ा डेयरी दूध क्रेट (24 पैकेट)",
+  "Parle-G Gold Carton (144 pcs)": "पारले-जी गोल्ड कार्टन (144 पीस)",
+  "Maggi 2-Min Noodles Case (96 pcs)": "मैगी नूडल्स केस (96 पीस)",
+  "Fortune Mustard Oil (1 Ltr)": "फॉर्च्यून सरसों तेल (1 लीटर)",
+  "Refined Sunflower Oil": "रिफाइंड सूरजमुखी तेल",
+  "Everest Turmeric Powder": "एवरेस्ट हल्दी पाउडर",
+  "MDH Garam Masala": "MDH गरम मसाला",
+  "Tata Tea Gold (250g)": "टाटा टी गोल्ड (250g)",
+  "Refined Sugar (Chini)": "चीनी (शुगर)",
+  "Chana Dal Besan": "चना दाल बेसन",
+  "Masoor Dal Red": "लाल मसूर दाल",
+  "Amul Butter (100g)": "अमूल मक्खन (100g)",
+  "Mother Dairy Paneer (200g)": "मदर डेयरी पनीर (200g)",
+  "Surf Excel Easy Wash": "सर्फ एक्सेल ईज़ी वॉश",
+  "Lifebuoy Total Soap": "लाइफबॉय टोटल साबुन",
+  "Poha Thick (Flattened Rice)": "मोटा पोहा",
+  "Chana Dal Besan (Bulk Sack)": "चना दाल बेसन (थोक बोरी)",
+  "Masoor Dal Red (Grade A)": "लाल मसूर दाल (ग्रेड A)",
+  "Refined Sugar (M-30 Sack)": "चीनी M-30 (थोक बोरी)",
+  "Poha Thick (Mandi Bale)": "मोटा पोहा (मंडी बंडल)",
+  "Fortune Mustard Oil (15 Ltr Tin)": "फॉर्च्यून सरसों तेल (15 लीटर टिन)",
+  "Refined Sunflower Oil (15 Ltr Tin)": "रिफाइंड सूरजमुखी तेल (15 लीटर टिन)",
+  "Kabuli Chana Bold": "काबुली चना बोल्ड",
+  "Amul Butter (100g Carton - 40 pcs)": "अमूल मक्खन (40 पीस कार्टन)",
+  "Mother Dairy Paneer (200g Tray - 25 pkt)": "मदर डेयरी पनीर (25 पैकेट ट्रे)",
+  "Amul Taaza Toned Milk (1 Ltr Case)": "अमूल ताज़ा दूध (24 लीटर केस)",
+  "Fresh Curd / Dahi Tubs (Bulk Crate)": "ताज़ा दही (थोक क्रेट)",
+  "Tata Tea Gold (250g Case - 40 pkt)": "टाटा टी गोल्ड (40 पैकेट केस)",
+  "Surf Excel Easy Wash (Bale - 30 pkt)": "सर्फ एक्सेल ईज़ी वॉश (30 पैकेट)",
+  "Lifebuoy Total Soap (Master Case - 72 pcs)": "लाइफबॉय साबुन (72 पीस केस)",
+  "Basmati Biryani Reserve 1121": "बासमती बिरयानी रिज़र्व 1121",
+  "Whole Jeera (Cumin) 25 kg Sack": "साबुत जीरा (25 किलो बोरी)",
+  "Guntur Red Chilli Powder 25 kg": "गुंटूर लाल मिर्च पाउडर (25 किलो)",
+  "Everest Turmeric Bulk Case": "एवरेस्ट हल्दी थोक केस",
+  "MDH Garam Masala Master Carton": "MDH गरम मसाला मास्टर कार्टन",
+  "Amul Masti Spiced Buttermilk Case": "अमूल मस्ती छाछ केस",
+  "Sona Masoori Rice": "सोना मसूरी चावल",
+  "Sooji / Rava (Semolina)": "सूजी / रवा",
+  "Rajma Chitra (Kidney Beans)": "राजमा चित्रा",
+  "Kabuli Chana (Chickpeas)": "काबुली चना",
+  "Urad Dal Black Split": "उड़द दाल छिलका",
+  "Amul Taaza Milk (1 Ltr)": "अमूल ताज़ा दूध (1 लीटर)",
+  "Fresh Curd / Dahi (400g)": "ताज़ा दही (400g)",
+  "Amul Chaas Buttermilk": "अमूल छाछ",
+  "Whole Jeera (Cumin 100g)": "साबुत जीरा (100g)",
+  "Guntur Red Chilli Powder": "लाल मिर्च पाउडर",
+  "Coriander (Dhaniya) Powder": "धनिया पाउडर",
+  "Colgate Strong Teeth (100g)": "कोलगेट टूथपेस्ट (100g)",
+  "Vim Dishwash Bar": "विम बर्तन साबुन",
+  "Dettol Antiseptic Soap": "डेटॉल एंटीसेप्टिक साबुन"
+};
+
+const HI_CATEGORIES = {
+  "Grains": "अनाज और आटा",
+  "Pulses": "दालें",
+  "Dairy": "डेयरी और घी",
+  "Oils": "तेल और मसाले",
+  "FMCG": "स्नैक्स और अन्य"
+};
+
+const HI_UNITS = {
+  "kg": "किलो",
+  "pkt": "पैकेट",
+  "pcs": "पीस",
+  "ltr": "लीटर"
+};
+
+function tName(enName) { return currentLang === 'hi' ? (HI_PRODUCTS[enName] || enName) : enName; }
+function tCat(cat) { return currentLang === 'hi' ? (HI_CATEGORIES[cat] || cat) : cat; }
+function tUnit(unit) { return currentLang === 'hi' ? (HI_UNITS[unit] || unit) : unit; }
+
+const DEFAULT_STATE = {
+  todayRevenue: 4850,
+  unitsSold: 46,
+  billsCount: 18,
+  projectedSavings: 1420,
+  storeProducts: [
+    { id: 1, name: "Wheat Flour (Atta)", category: "Grains", price: 44, stock: 10, minLevel: 5, unit: "kg" },
+    { id: 2, name: "Basmati Rice Super", category: "Grains", price: 92, stock: 35, minLevel: 8, unit: "kg" },
+    { id: 3, name: "Toor Dal Desi", category: "Pulses", price: 155, stock: 4, minLevel: 5, unit: "kg" },
+    { id: 4, name: "Moong Dal Washed", category: "Pulses", price: 120, stock: 18, minLevel: 4, unit: "kg" },
+    { id: 5, name: "Amul Pure Cow Ghee", category: "Dairy", price: 610, stock: 8, minLevel: 3, unit: "kg" },
+    { id: 6, name: "Fresh Dairy Milk", category: "Dairy", price: 34, stock: 24, minLevel: 6, unit: "pkt" },
+    { id: 7, name: "Parle-G Gold Biscuit", category: "FMCG", price: 10, stock: 80, minLevel: 20, unit: "pcs" },
+    { id: 8, name: "Maggi 2-Min Noodles", category: "FMCG", price: 14, stock: 65, minLevel: 15, unit: "pcs" },
+    { id: 9, name: "Tata Iodized Salt", category: "Grains", price: 28, stock: 40, minLevel: 10, unit: "kg" },
+    { id: 10, name: "Fortune Mustard Oil (1 Ltr)", category: "Oils", price: 148, stock: 22, minLevel: 6, unit: "ltr" },
+    { id: 11, name: "Refined Sunflower Oil", category: "Oils", price: 132, stock: 3, minLevel: 5, unit: "ltr" },
+    { id: 12, name: "Everest Turmeric Powder", category: "Oils", price: 38, stock: 28, minLevel: 8, unit: "pkt" },
+    { id: 13, name: "MDH Garam Masala", category: "Oils", price: 84, stock: 15, minLevel: 5, unit: "pkt" },
+    { id: 14, name: "Tata Tea Gold (250g)", category: "FMCG", price: 145, stock: 19, minLevel: 6, unit: "pkt" },
+    { id: 15, name: "Refined Sugar (Chini)", category: "Grains", price: 46, stock: 45, minLevel: 10, unit: "kg" },
+    { id: 16, name: "Chana Dal Besan", category: "Pulses", price: 88, stock: 16, minLevel: 5, unit: "kg" },
+    { id: 17, name: "Masoor Dal Red", category: "Pulses", price: 105, stock: 14, minLevel: 4, unit: "kg" },
+    { id: 18, name: "Amul Butter (100g)", category: "Dairy", price: 58, stock: 12, minLevel: 4, unit: "pcs" },
+    { id: 19, name: "Mother Dairy Paneer (200g)", category: "Dairy", price: 92, stock: 7, minLevel: 4, unit: "pkt" },
+    { id: 20, name: "Surf Excel Easy Wash", category: "FMCG", price: 115, stock: 11, minLevel: 4, unit: "pkt" },
+    { id: 21, name: "Lifebuoy Total Soap", category: "FMCG", price: 36, stock: 32, minLevel: 8, unit: "pcs" },
+    { id: 22, name: "Poha Thick (Flattened Rice)", category: "Grains", price: 54, stock: 20, minLevel: 5, unit: "kg" },
+    { id: 23, name: "Sona Masoori Rice", category: "Grains", price: 68, stock: 28, minLevel: 8, unit: "kg" },
+    { id: 24, name: "Sooji / Rava (Semolina)", category: "Grains", price: 52, stock: 18, minLevel: 5, unit: "kg" },
+    { id: 25, name: "Rajma Chitra (Kidney Beans)", category: "Pulses", price: 142, stock: 12, minLevel: 4, unit: "kg" },
+    { id: 26, name: "Kabuli Chana (Chickpeas)", category: "Pulses", price: 138, stock: 15, minLevel: 5, unit: "kg" },
+    { id: 27, name: "Urad Dal Black Split", category: "Pulses", price: 134, stock: 9, minLevel: 4, unit: "kg" },
+    { id: 28, name: "Amul Taaza Milk (1 Ltr)", category: "Dairy", price: 72, stock: 16, minLevel: 5, unit: "ltr" },
+    { id: 29, name: "Fresh Curd / Dahi (400g)", category: "Dairy", price: 38, stock: 14, minLevel: 5, unit: "pkt" },
+    { id: 30, name: "Amul Chaas Buttermilk", category: "Dairy", price: 18, stock: 30, minLevel: 8, unit: "pkt" },
+    { id: 31, name: "Whole Jeera (Cumin 100g)", category: "Oils", price: 58, stock: 20, minLevel: 6, unit: "pkt" },
+    { id: 32, name: "Guntur Red Chilli Powder", category: "Oils", price: 64, stock: 17, minLevel: 5, unit: "pkt" },
+    { id: 33, name: "Coriander (Dhaniya) Powder", category: "Oils", price: 42, stock: 22, minLevel: 6, unit: "pkt" },
+    { id: 34, name: "Colgate Strong Teeth (100g)", category: "FMCG", price: 62, stock: 24, minLevel: 6, unit: "pcs" },
+    { id: 35, name: "Vim Dishwash Bar", category: "FMCG", price: 20, stock: 35, minLevel: 10, unit: "pcs" },
+    { id: 36, name: "Dettol Antiseptic Soap", category: "FMCG", price: 42, stock: 26, minLevel: 6, unit: "pcs" }
+  ],
+  billHistory: [
+    { id: "INV-9823", time: "2:45 PM", items: "Basmati Rice (4kg), Tata Salt (2kg)", qty: 6, amount: 424 },
+    { id: "INV-9822", time: "1:10 PM", items: "Amul Ghee (1kg), Maggi (5pcs)", qty: 6, amount: 680 }
+  ],
+  wholesaleBills: [
+    {
+      id: "B2B-4401",
+      time: "11:20 AM",
+      supplier: "Agrawal Wholesale Mandi Hub",
+      itemsText: "Wheat Flour (Atta) - MP Sharbati (100 kg)",
+      items: [{ name: "Wheat Flour (Atta) - MP Sharbati", qty: 100, unit: "kg", price: 34 }],
+      amount: 3400,
+      savings: 450
+    }
+  ],
+  wholesaleOrders: [
+    { id: "B2B-4401", retailer: "Gupta Kirana Mart", item: "Wheat Flour (Atta) - 100 kg", amount: 3400, commission: 85.00, status: "Pending" },
+    { id: "B2B-4398", retailer: "Shree Krishna Stores", item: "Toor Dal Desi - 50 kg", amount: 6250, commission: 156.25, status: "Dispatched" },
+    { id: "B2B-4390", retailer: "Janta Super Bazaar", item: "Basmati Rice - 200 kg", amount: 14400, commission: 360.00, status: "Delivered" }
+  ],
+  mandiCatalog: [
+    { id: 1, productId: 1, name: "Wheat Flour (Atta) - MP Sharbati", unit: "kg", bulkQty: 100, mandiRate: 34.00, offlineRate: 38.50, supplier: "Agrawal Wholesale Mandi Hub", offlineSupplier: "Ramesh Bhai Agro Mandi", eta: "Same-day (4 hrs)", credit: true, stock: 12500 },
+    { id: 2, productId: 3, name: "Toor Dal Premium Desi", unit: "kg", bulkQty: 50, mandiRate: 125.00, offlineRate: 138.00, supplier: "Agrawal Wholesale Mandi Hub", offlineSupplier: "Local Grain Stockist", eta: "Same-day (6 hrs)", credit: true, stock: 4200 },
+    { id: 3, productId: 2, name: "Basmati Rice Steam Kolam", unit: "kg", bulkQty: 100, mandiRate: 72.00, offlineRate: 82.00, supplier: "Shree Balaji Mandi Depot", offlineSupplier: "Traditional Broker", eta: "Next morning", credit: true, stock: 8900 },
+    { id: 4, productId: 5, name: "Amul Pure Cow Ghee (Bulk Pack)", unit: "kg", bulkQty: 20, mandiRate: 535.00, offlineRate: 575.00, supplier: "Metro Dairy Distributors", offlineSupplier: "Local Dairy Agent", eta: "4 hours", credit: false, stock: 680 },
+    { id: 5, productId: 4, name: "Moong Dal Washed (Grade A)", unit: "kg", bulkQty: 50, mandiRate: 98.00, offlineRate: 110.00, supplier: "Agrawal Wholesale Mandi Hub", offlineSupplier: "Ramesh Bhai Agro Mandi", eta: "Same-day", credit: true, stock: 3100 },
+    { id: 6, productId: 9, name: "Tata Iodized Salt (Bale)", unit: "kg", bulkQty: 100, mandiRate: 21.50, offlineRate: 24.50, supplier: "National FMCG Hub", offlineSupplier: "Area Sub-Stockist", eta: "Tomorrow 10 AM", credit: false, stock: 9500 },
+    { id: 7, productId: 2, name: "Sona Masoori Rice (Aged)", unit: "kg", bulkQty: 100, mandiRate: 56.00, offlineRate: 64.00, supplier: "Shree Balaji Mandi Depot", offlineSupplier: "Traditional Broker", eta: "Next morning", credit: true, stock: 6400 },
+    { id: 8, productId: 6, name: "Fresh Dairy Milk Crate (24 pkt)", unit: "pkt", bulkQty: 48, mandiRate: 28.50, offlineRate: 32.00, supplier: "Metro Dairy Distributors", offlineSupplier: "Local Dairy Agent", eta: "4 hours", credit: false, stock: 1850 },
+    { id: 9, productId: 7, name: "Parle-G Gold Carton (144 pcs)", unit: "pcs", bulkQty: 144, mandiRate: 8.20, offlineRate: 9.20, supplier: "National FMCG Hub", offlineSupplier: "Area Sub-Stockist", eta: "Tomorrow 10 AM", credit: false, stock: 14400 },
+    { id: 10, productId: 8, name: "Maggi 2-Min Noodles Case (96 pcs)", unit: "pcs", bulkQty: 96, mandiRate: 11.40, offlineRate: 12.80, supplier: "National FMCG Hub", offlineSupplier: "Area Sub-Stockist", eta: "Tomorrow 10 AM", credit: false, stock: 7200 },
+    { id: 11, productId: 16, name: "Chana Dal Besan (Bulk Sack)", unit: "kg", bulkQty: 50, mandiRate: 71.00, offlineRate: 82.00, supplier: "Agrawal Wholesale Mandi Hub", offlineSupplier: "Ramesh Bhai Agro Mandi", eta: "Same-day (4 hrs)", credit: false, stock: 4800 },
+    { id: 12, productId: 17, name: "Masoor Dal Red (Grade A)", unit: "kg", bulkQty: 50, mandiRate: 86.00, offlineRate: 98.00, supplier: "Agrawal Wholesale Mandi Hub", offlineSupplier: "Local Grain Stockist", eta: "Same-day (6 hrs)", credit: false, stock: 3600 },
+    { id: 13, productId: 15, name: "Refined Sugar (M-30 Sack)", unit: "kg", bulkQty: 100, mandiRate: 39.00, offlineRate: 44.00, supplier: "Agrawal Wholesale Mandi Hub", offlineSupplier: "Ramesh Bhai Agro Mandi", eta: "Same-day (4 hrs)", credit: false, stock: 11000 },
+    { id: 14, productId: 22, name: "Poha Thick (Mandi Bale)", unit: "kg", bulkQty: 50, mandiRate: 43.00, offlineRate: 50.00, supplier: "Shree Balaji Mandi Depot", offlineSupplier: "Traditional Broker", eta: "Next morning", credit: false, stock: 5200 },
+    { id: 15, productId: 10, name: "Fortune Mustard Oil (15 Ltr Tin)", unit: "ltr", bulkQty: 60, mandiRate: 128.00, offlineRate: 142.00, supplier: "Shree Balaji Mandi Depot", offlineSupplier: "Traditional Broker", eta: "Next morning", credit: false, stock: 4200 },
+    { id: 16, productId: 11, name: "Refined Sunflower Oil (15 Ltr Tin)", unit: "ltr", bulkQty: 60, mandiRate: 114.00, offlineRate: 128.00, supplier: "Shree Balaji Mandi Depot", offlineSupplier: "Traditional Broker", eta: "Next morning", credit: false, stock: 3800 },
+    { id: 17, productId: 3, name: "Kabuli Chana Bold", unit: "kg", bulkQty: 50, mandiRate: 112.00, offlineRate: 126.00, supplier: "Shree Balaji Mandi Depot", offlineSupplier: "Traditional Broker", eta: "Next morning", credit: false, stock: 2900 },
+    { id: 18, productId: 18, name: "Amul Butter (100g Carton - 40 pcs)", unit: "pcs", bulkQty: 40, mandiRate: 48.00, offlineRate: 55.00, supplier: "Metro Dairy Distributors", offlineSupplier: "Local Dairy Agent", eta: "4 hours", credit: false, stock: 1600 },
+    { id: 19, productId: 19, name: "Mother Dairy Paneer (200g Tray - 25 pkt)", unit: "pkt", bulkQty: 25, mandiRate: 76.00, offlineRate: 86.00, supplier: "Metro Dairy Distributors", offlineSupplier: "Local Dairy Agent", eta: "4 hours", credit: false, stock: 950 },
+    { id: 20, productId: 6, name: "Amul Taaza Toned Milk (1 Ltr Case)", unit: "ltr", bulkQty: 24, mandiRate: 58.00, offlineRate: 66.00, supplier: "Metro Dairy Distributors", offlineSupplier: "Local Dairy Agent", eta: "4 hours", credit: false, stock: 2400 },
+    { id: 21, productId: 6, name: "Fresh Curd / Dahi Tubs (Bulk Crate)", unit: "kg", bulkQty: 30, mandiRate: 64.00, offlineRate: 74.00, supplier: "Metro Dairy Distributors", offlineSupplier: "Local Dairy Agent", eta: "4 hours", credit: false, stock: 1100 },
+    { id: 22, productId: 14, name: "Tata Tea Gold (250g Case - 40 pkt)", unit: "pkt", bulkQty: 40, mandiRate: 118.00, offlineRate: 136.00, supplier: "National FMCG Hub", offlineSupplier: "Area Sub-Stockist", eta: "Tomorrow 10 AM", credit: false, stock: 3200 },
+    { id: 23, productId: 20, name: "Surf Excel Easy Wash (Bale - 30 pkt)", unit: "pkt", bulkQty: 30, mandiRate: 96.00, offlineRate: 110.00, supplier: "National FMCG Hub", offlineSupplier: "Area Sub-Stockist", eta: "Tomorrow 10 AM", credit: false, stock: 2700 },
+    { id: 24, productId: 21, name: "Lifebuoy Total Soap (Master Case - 72 pcs)", unit: "pcs", bulkQty: 72, mandiRate: 29.00, offlineRate: 34.00, supplier: "National FMCG Hub", offlineSupplier: "Area Sub-Stockist", eta: "Tomorrow 10 AM", credit: false, stock: 6400 },
+    { id: 25, productId: 2, name: "Basmati Biryani Reserve 1121", unit: "kg", bulkQty: 100, mandiRate: 86.00, offlineRate: 98.00, supplier: "Shree Balaji Mandi Depot", offlineSupplier: "Traditional Broker", eta: "Next morning", credit: false, stock: 5400 },
+    { id: 26, productId: 12, name: "Whole Jeera (Cumin) 25 kg Sack", unit: "kg", bulkQty: 25, mandiRate: 245.00, offlineRate: 278.00, supplier: "Agrawal Wholesale Mandi Hub", offlineSupplier: "Spice Broker", eta: "Same-day (4 hrs)", credit: false, stock: 1900 },
+    { id: 27, productId: 13, name: "Guntur Red Chilli Powder 25 kg", unit: "kg", bulkQty: 25, mandiRate: 192.00, offlineRate: 218.00, supplier: "Agrawal Wholesale Mandi Hub", offlineSupplier: "Spice Broker", eta: "Same-day (4 hrs)", credit: false, stock: 2300 },
+    { id: 28, productId: 12, name: "Everest Turmeric Bulk Case", unit: "pkt", bulkQty: 60, mandiRate: 29.50, offlineRate: 34.00, supplier: "National FMCG Hub", offlineSupplier: "Area Sub-Stockist", eta: "Tomorrow 10 AM", credit: false, stock: 4100 },
+    { id: 29, productId: 13, name: "MDH Garam Masala Master Carton", unit: "pkt", bulkQty: 48, mandiRate: 68.00, offlineRate: 78.00, supplier: "National FMCG Hub", offlineSupplier: "Area Sub-Stockist", eta: "Tomorrow 10 AM", credit: false, stock: 3100 },
+    { id: 30, productId: 6, name: "Amul Masti Spiced Buttermilk Case", unit: "pkt", bulkQty: 60, mandiRate: 13.50, offlineRate: 16.00, supplier: "Metro Dairy Distributors", offlineSupplier: "Local Dairy Agent", eta: "4 hours", credit: false, stock: 4800 }
+  ],
+  wholesalers: [
+    { id: "agrawal-mandi", name: "Agrawal Wholesale Mandi Hub", maskedName: "Verified Mandi Supplier #1", area: "Krishi Upaj Mandi, Gate 2", maskedArea: "Regional Grain Mandi • ~4 km", unlockFee: 4499, eta: "Same-day (4 hrs)", paymentMode: "Instant UPI", rating: "4.9" },
+    { id: "balaji-depot", name: "Shree Balaji Mandi Depot", maskedName: "Verified Mandi Supplier #2", area: "Anaj Mandi, Yard 11", maskedArea: "Regional Grain Zone • ~6 km", unlockFee: 4299, eta: "Next morning", paymentMode: "Instant UPI", rating: "4.8" },
+    { id: "metro-dairy", name: "Metro Dairy Distributors", maskedName: "Verified Dairy Supplier #3", area: "Cold Chain Hub, Sector 6", maskedArea: "Regional Cold Chain • ~5 km", unlockFee: 4799, eta: "4 hours", paymentMode: "Instant UPI", rating: "4.9" },
+    { id: "national-fmcg", name: "National FMCG Hub", maskedName: "Verified FMCG Supplier #4", area: "Transport Nagar, Block C", maskedArea: "Regional FMCG Zone • ~7 km", unlockFee: 4199, eta: "Tomorrow 10 AM", paymentMode: "Instant UPI", rating: "4.7" }
+  ],
+  unlockedWholesalers: [],
+  connectedRetailers: [
+    { name: "Gupta Kirana Mart", area: "Ward 4 Market", monthlyVol: "₹68,400", paymentMode: "Prepaid UPI", repeat: "94%", status: "Pro" },
+    { name: "Shree Krishna Stores", area: "Gandhi Nagar", monthlyVol: "₹1,12,000", paymentMode: "Prepaid UPI", repeat: "97%", status: "Pro" },
+    { name: "Janta Super Bazaar", area: "Station Road", monthlyVol: "₹1,84,500", paymentMode: "Prepaid UPI", repeat: "91%", status: "Mart" },
+    { name: "Maa Laxmi Provision", area: "Civil Lines", monthlyVol: "₹44,200", paymentMode: "Prepaid UPI", repeat: "88%", status: "Free" }
+  ]
+};
+
+let appState = loadAppState();
+let storeProducts = appState.storeProducts;
+let billHistory = appState.billHistory;
+let wholesaleBills = appState.wholesaleBills;
+let wholesaleOrders = appState.wholesaleOrders;
+let mandiCatalog = appState.mandiCatalog;
+let wholesalers = appState.wholesalers;
+let unlockedWholesalers = appState.unlockedWholesalers;
+let connectedRetailers = appState.connectedRetailers;
+let cart = [{ productId: 1, name: "Wheat Flour (Atta)", price: 44, qty: 8, unit: "kg" }];
+let activeUnlockWholesalerId = null;
+let activeWarehouseWholesalerId = null;
+let warehouseCart = {};
+
+function loadAppState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const existingProds = parsed.storeProducts || JSON.parse(JSON.stringify(DEFAULT_STATE.storeProducts));
+      const existingIds = new Set(existingProds.map(p => p.id));
+      DEFAULT_STATE.storeProducts.forEach(dp => {
+        if (!existingIds.has(dp.id)) existingProds.push(JSON.parse(JSON.stringify(dp)));
+      });
+      const existingMandi = parsed.mandiCatalog || JSON.parse(JSON.stringify(DEFAULT_STATE.mandiCatalog));
+      const existingMandiIds = new Set(existingMandi.map(m => m.id));
+      DEFAULT_STATE.mandiCatalog.forEach(dm => {
+        if (!existingMandiIds.has(dm.id)) existingMandi.push(JSON.parse(JSON.stringify(dm)));
+      });
+      return {
+        todayRevenue: parsed.todayRevenue ?? DEFAULT_STATE.todayRevenue,
+        unitsSold: parsed.unitsSold ?? DEFAULT_STATE.unitsSold,
+        billsCount: parsed.billsCount ?? DEFAULT_STATE.billsCount,
+        projectedSavings: parsed.projectedSavings ?? DEFAULT_STATE.projectedSavings,
+        storeProducts: existingProds,
+        billHistory: parsed.billHistory || JSON.parse(JSON.stringify(DEFAULT_STATE.billHistory)),
+        wholesaleBills: parsed.wholesaleBills || JSON.parse(JSON.stringify(DEFAULT_STATE.wholesaleBills)),
+        wholesaleOrders: parsed.wholesaleOrders || JSON.parse(JSON.stringify(DEFAULT_STATE.wholesaleOrders)),
+        mandiCatalog: existingMandi,
+        wholesalers: JSON.parse(JSON.stringify(DEFAULT_STATE.wholesalers)),
+        unlockedWholesalers: Array.isArray(parsed.unlockedWholesalers) ? parsed.unlockedWholesalers : [],
+        connectedRetailers: parsed.connectedRetailers || JSON.parse(JSON.stringify(DEFAULT_STATE.connectedRetailers))
+      };
+    }
+  } catch (_) {}
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+
+function saveAppState() {
+  try {
+    appState.storeProducts = storeProducts;
+    appState.billHistory = billHistory;
+    appState.wholesaleBills = wholesaleBills;
+    appState.wholesaleOrders = wholesaleOrders;
+    appState.mandiCatalog = mandiCatalog;
+    appState.wholesalers = wholesalers;
+    appState.unlockedWholesalers = unlockedWholesalers;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  } catch (_) {}
+}
+
+function resetDemoState() {
+  localStorage.removeItem(STORAGE_KEY);
+  appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  storeProducts = appState.storeProducts;
+  billHistory = appState.billHistory;
+  wholesaleBills = appState.wholesaleBills;
+  wholesaleOrders = appState.wholesaleOrders;
+  mandiCatalog = appState.mandiCatalog;
+  wholesalers = appState.wholesalers;
+  unlockedWholesalers = appState.unlockedWholesalers;
+  connectedRetailers = appState.connectedRetailers;
+  cart = [{ productId: 1, name: "Wheat Flour (Atta)", price: 44, qty: 8, unit: "kg" }];
+  warehouseCart = {};
+  init();
+  showToast('Sample data restored');
+}
+
+function init() {
+  renderCatalog();
+  renderCart();
+  renderInventoryTable();
+  renderSmartReorderEngine();
+  renderWholesalerDiscoveryHub();
+  renderUnlockedWholesalerSidebar();
+  renderWholesaleBills();
+  renderBillHistory();
+  renderWholesaleBills();
+  renderWholesaleOrders();
+  renderWholesalerCatalog();
+  renderConnectedRetailers();
+  renderCommissionLedger();
+  updateKPIs();
+}
+
+function toggleMobileSidebar() {
+  document.getElementById('appSidebar').classList.toggle('open');
+  document.getElementById('sidebarBackdrop').classList.toggle('open');
+}
+
+function toggleLanguage() {
+  currentLang = currentLang === 'en' ? 'hi' : 'en';
+  const dict = I18N[currentLang];
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (dict[key]) el.textContent = dict[key];
+  });
+  const searchEl = document.getElementById('posSearch');
+  if (searchEl) searchEl.placeholder = dict.searchPlaceholder;
+  document.getElementById('langToggleBtn').textContent = currentLang === 'en' ? 'EN / हिंदी' : 'हिंदी / EN';
+
+  renderCatalog();
+  renderCart();
+  renderInventoryTable();
+  renderSmartReorderEngine();
+  renderWholesalerDiscoveryHub();
+  renderUnlockedWholesalerSidebar();
+  renderWholesaleBills();
+  renderBillHistory();
+  renderWholesaleOrders();
+  renderWholesalerCatalog();
+  renderConnectedRetailers();
+  renderCommissionLedger();
+  if (activeWarehouseWholesalerId && document.getElementById('tab-wholesaler-store').style.display === 'block') {
+    renderWholesalerStoreTab();
+  }
+  updateKPIs();
+
+  showToast(currentLang === 'hi' ? 'भाषा हिंदी में बदली गई' : 'Language switched to English');
+}
+
+function openAboutContactModal() {
+  document.getElementById('aboutContactModal').classList.add('open');
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  const body = document.getElementById('appBody');
+  const rBtn = document.getElementById('retailerModeBtn');
+  const wBtn = document.getElementById('wholesalerModeBtn');
+  const rNav = document.getElementById('retailerNav');
+  const wNav = document.getElementById('wholesalerNav');
+  const avatar = document.getElementById('sidebarAvatar');
+  const storeName = document.getElementById('sidebarStoreName');
+  const roleTag = document.getElementById('sidebarRoleTag');
+
+  if (mode === 'retailer') {
+    body.className = 'retailer-view';
+    rBtn.className = 'mode-btn active';
+    wBtn.className = 'mode-btn';
+    rNav.style.display = 'flex';
+    wNav.style.display = 'none';
+    avatar.textContent = customUserStoreName ? customUserStoreName.slice(0, 2).toUpperCase() : 'GK';
+    storeName.textContent = customUserStoreName || 'Gupta Kirana Mart';
+    roleTag.textContent = customUserEmail ? `Retailer • ${customUserEmail}` : 'Retailer • Ward 4 Market';
+    showTab('pos', document.getElementById('nav-pos'));
+  } else {
+    body.className = 'wholesaler-view';
+    rBtn.className = 'mode-btn';
+    wBtn.className = 'mode-btn active';
+    rNav.style.display = 'none';
+    wNav.style.display = 'flex';
+    avatar.textContent = customUserStoreName ? customUserStoreName.slice(0, 2).toUpperCase() : 'AW';
+    storeName.textContent = customUserStoreName || 'Agrawal Wholesale Mandi';
+    roleTag.textContent = customUserEmail ? `Wholesaler • ${customUserEmail}` : 'Wholesaler • Mandi Gate 2';
+    showTab('w-orders', document.getElementById('nav-w-orders'));
+  }
+}
+
+function showTab(tabId, clickedEl) {
+  const isWholesalerTab = tabId.startsWith('w-');
+  const selector = isWholesalerTab ? '.w-tab-pane' : '.tab-pane';
+  document.querySelectorAll(selector).forEach(t => t.style.display = 'none');
+
+  const navContainer = document.getElementById(isWholesalerTab ? 'wholesalerNav' : 'retailerNav');
+  if (navContainer) {
+    navContainer.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+  }
+
+  const target = document.getElementById('tab-' + tabId);
+  if (target) target.style.display = 'block';
+  if (clickedEl) clickedEl.classList.add('active');
+
+  document.getElementById('appSidebar').classList.remove('open');
+  document.getElementById('sidebarBackdrop').classList.remove('open');
+}
+
+const AI_PRODUCT_ALIASES = {
+  1: ['gehu', 'gehun', 'aata', 'atta', 'flour', 'roti', 'chapati'],
+  2: ['chawal', 'rice', 'basmati', 'pulao', 'biryani'],
+  3: ['toor', 'arhar', 'dal', 'daal', 'pulses'],
+  4: ['moong', 'mung', 'dal', 'daal', 'khichdi'],
+  5: ['ghee', 'clarified', 'butter', 'cow'],
+  6: ['doodh', 'milk', 'dairy', 'chai'],
+  7: ['biscuit', 'biskut', 'parle', 'snack', 'chai'],
+  8: ['maggi', 'noodles', 'snack', 'pasta', '2 min'],
+  9: ['namak', 'salt', 'tata'],
+  10: ['tel', 'oil', 'sarso', 'sarson', 'mustard', 'cooking'],
+  11: ['tel', 'oil', 'sunflower', 'refined', 'cooking'],
+  12: ['haldi', 'turmeric', 'spice', 'masala'],
+  13: ['masala', 'garam', 'spice', 'mdh'],
+  14: ['chai', 'tea', 'patti', 'chaipatti'],
+  15: ['chini', 'cheeni', 'sugar', 'shakkar', 'mitha'],
+  16: ['besan', 'chana', 'gram flour', 'pakora'],
+  17: ['masoor', 'lal dal', 'red lentil'],
+  18: ['makkhan', 'butter', 'bread', 'breakfast'],
+  19: ['paneer', 'cottage cheese', 'sabzi'],
+  20: ['surf', 'detergent', 'washing', 'kapda', 'powder'],
+  21: ['sabun', 'soap', 'bath', 'lifebuoy'],
+  22: ['poha', 'chivda', 'flattened rice', 'breakfast'],
+  23: ['chawal', 'rice', 'sona', 'masoori'],
+  24: ['sooji', 'suji', 'rava', 'halwa', 'upma'],
+  25: ['rajma', 'chitra', 'beans', 'chawal'],
+  26: ['chana', 'kabuli', 'chhole', 'chickpeas'],
+  27: ['urad', 'dal', 'makhani', 'idli'],
+  28: ['doodh', 'milk', 'taaza', 'tetra'],
+  29: ['dahi', 'curd', 'yogurt'],
+  30: ['chaas', 'buttermilk', 'lassi', 'mattha'],
+  31: ['jeera', 'cumin', 'tadka', 'spice'],
+  32: ['mirchi', 'chilli', 'lal mirch', 'spice'],
+  33: ['dhaniya', 'coriander', 'spice'],
+  34: ['colgate', 'toothpaste', 'manjan', 'brush'],
+  35: ['vim', 'dishwash', 'bartan', 'scrubber'],
+  36: ['dettol', 'soap', 'sabun', 'bath']
+};
+
+const AI_INTENT_BUNDLES = [
+  { keys: ['breakfast', 'nashta', 'morning'], label: 'AI bundle: Morning breakfast items', ids: [6, 14, 15, 18, 22, 7] },
+  { keys: ['chai', 'tea time', 'shaam'], label: 'AI bundle: Chai & snacks essentials', ids: [14, 6, 15, 7, 8] },
+  { keys: ['dal chawal', 'lunch', 'dinner', 'khana'], label: 'AI bundle: Dal-chawal & cooking essentials', ids: [2, 3, 4, 10, 9, 12] }
+];
+
+let aiQuickAddTarget = null;
+
+function analyzeAiSearch(rawQuery) {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return { mode: 'all', banner: '', quickAdd: null, ids: null };
+
+  if (['low', 'kam', 'shortage', 'reorder', 'finished', 'khatam'].some(k => q.includes(k))) {
+    return {
+      mode: 'low',
+      banner: currentLang === 'hi' ? 'AI फ़िल्टर: केवल कम स्टॉक वाले सामान दिखाए जा रहे हैं' : 'AI filter: Showing low-stock items that need reorder',
+      quickAdd: null,
+      ids: null
+    };
+  }
+
+  if (q.includes('cheap') || q.includes('sasta') || q.includes('under 50')) {
+    return {
+      mode: 'under50',
+      banner: currentLang === 'hi' ? 'AI फ़िल्टर: ₹50 या उससे कम कीमत वाले सामान' : 'AI filter: Items priced ₹50 or under',
+      quickAdd: null,
+      ids: null
+    };
+  }
+
+  for (const bundle of AI_INTENT_BUNDLES) {
+    if (bundle.keys.some(k => q.includes(k))) {
+      return { mode: 'bundle', banner: bundle.label, quickAdd: null, ids: bundle.ids };
+    }
+  }
+
+  // Natural-language quantity parser e.g. "2 kg atta" or "5 maggi"
+  const qtyMatch = q.match(/^(\d+)\s*(?:kg|kilo|pkt|pcs|ltr|litre|liter)?\s+(.+)$/i);
+  const parsedQty = qtyMatch ? Math.max(1, parseInt(qtyMatch[1], 10)) : null;
+  const term = qtyMatch ? qtyMatch[2].trim() : q;
+
+  const matchedIds = storeProducts.filter(p => {
+    const en = p.name.toLowerCase();
+    const hi = tName(p.name).toLowerCase();
+    const aliases = AI_PRODUCT_ALIASES[p.id] || [];
+    return en.includes(term) || hi.includes(term) || aliases.some(a => a.includes(term) || term.includes(a));
+  }).map(p => p.id);
+
+  let quickAdd = null;
+  if (parsedQty && matchedIds.length > 0) {
+    const topProd = storeProducts.find(p => p.id === matchedIds[0]);
+    if (topProd) {
+      quickAdd = { product: topProd, qty: parsedQty };
+    }
+  }
+
+  let banner = '';
+  if (quickAdd) {
+    banner = currentLang === 'hi'
+      ? `AI त्वरित जोड़ें: ${quickAdd.qty} ${tUnit(quickAdd.product.unit)} ${tName(quickAdd.product.name)}`
+      : `AI quick add: +${quickAdd.qty} ${tUnit(quickAdd.product.unit)} ${quickAdd.product.name}`;
+  } else if (matchedIds.length > 0 && !storeProducts.some(p => p.id === matchedIds[0] && p.name.toLowerCase().includes(term))) {
+    banner = currentLang === 'hi'
+      ? `AI स्मार्ट मिलान: "${term}" के लिए ${matchedIds.length} सामान मिले`
+      : `AI smart match: Found ${matchedIds.length} item(s) for "${term}"`;
+  }
+
+  return { mode: 'match', banner, quickAdd, ids: matchedIds };
+}
+
+function quickAddFromAi(productId, qty) {
+  const prod = storeProducts.find(p => p.id === productId);
+  if (!prod || prod.stock <= 0) {
+    showToast('Item is out of stock');
+    return;
+  }
+  const existing = cart.find(c => c.productId === productId);
+  const currentQty = existing ? existing.qty : 0;
+  const addable = Math.min(qty, prod.stock - currentQty);
+  if (addable <= 0) {
+    showToast(`Only ${prod.stock} ${tUnit(prod.unit)} available`);
+    return;
+  }
+  if (existing) existing.qty += addable;
+  else cart.push({ productId: prod.id, name: prod.name, price: prod.price, qty: addable, unit: prod.unit });
+  renderCart();
+  showToast(`Added ${addable} ${tUnit(prod.unit)} ${tName(prod.name)}`);
+}
+
+function handleAiSearchEnter() {
+  if (aiQuickAddTarget) {
+    quickAddFromAi(aiQuickAddTarget.product.id, aiQuickAddTarget.qty);
+    document.getElementById('posSearch').value = '';
+    renderCatalog();
+  }
+}
+
+function renderCatalog() {
+  const container = document.getElementById('posProductMatrix');
+  const bannerEl = document.getElementById('aiSearchBanner');
+  container.innerHTML = '';
+  const rawSearch = document.getElementById('posSearch').value;
+  const ai = analyzeAiSearch(rawSearch);
+  aiQuickAddTarget = ai.quickAdd;
+
+  if (bannerEl) {
+    if (ai.banner) {
+      bannerEl.style.display = 'flex';
+      bannerEl.innerHTML = ai.quickAdd
+        ? `<span>${ai.banner}</span><button class="btn-accent" style="height:28px; padding:0 10px; font-size:12px;" onclick="handleAiSearchEnter()">${currentLang === 'hi' ? 'बिल में जोड़ें' : 'Add to bill (Enter)'}</button>`
+        : `<span>${ai.banner}</span><button class="btn-secondary btn-sm" onclick="document.getElementById('posSearch').value=''; renderCatalog();">${currentLang === 'hi' ? 'साफ़ करें' : 'Clear'}</button>`;
+    } else {
+      bannerEl.style.display = 'none';
+      bannerEl.innerHTML = '';
+    }
+  }
+
+  const filtered = storeProducts.filter(p => {
+    const matchCat = currentCategory === 'All' || p.category === currentCategory;
+    if (!rawSearch.trim()) return matchCat;
+    if (ai.mode === 'low') return p.stock <= p.minLevel;
+    if (ai.mode === 'under50') return p.price <= 50;
+    if (ai.ids) return (currentCategory === 'All' || ai.mode === 'bundle' ? true : matchCat) && ai.ids.includes(p.id);
+    return matchCat;
+  });
+
+  filtered.forEach(p => {
+    const card = document.createElement('div');
+    const isLow = p.stock <= p.minLevel && p.stock > 0;
+    const isOut = p.stock === 0;
+    const unitLabel = tUnit(p.unit);
+
+    card.className = `product-card ${isOut ? 'out-of-stock' : ''}`;
+    card.onclick = () => addToCart(p.id);
+
+    const dotClass = isOut ? 'out' : (isLow ? 'low' : '');
+    let stockLabel = `${p.stock} ${unitLabel}`;
+    if (isLow) stockLabel = currentLang === 'hi' ? `सिर्फ ${p.stock} ${unitLabel}` : `${p.stock} ${unitLabel} left`;
+    if (isOut) stockLabel = currentLang === 'hi' ? 'स्टॉक खत्म' : 'Out of stock';
+
+    card.innerHTML = `
+      <div class="p-header">
+        <span class="p-cat-dot ${dotClass}"></span>
+        <span class="stock-meta ${dotClass}">${stockLabel}</span>
+      </div>
+      <div class="p-name">${tName(p.name)}</div>
+      <div class="p-cat-label">${tCat(p.category)}</div>
+      <div class="p-pricing">
+        <div class="p-rate">₹${p.price}<span style="font-size:12px;color:var(--text-muted);">/${unitLabel}</span></div>
+        <button class="p-add-btn" aria-label="Add item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        </button>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function filterCategory(cat, btn) {
+  currentCategory = cat;
+  document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCatalog();
+}
+
+function filterCatalog() { renderCatalog(); }
+
+function addToCart(productId) {
+  const prod = storeProducts.find(p => p.id === productId);
+  if (!prod || prod.stock <= 0) {
+    showToast('Item is out of stock');
+    return;
+  }
+  const existing = cart.find(c => c.productId === productId);
+  if (existing) {
+    if (existing.qty + 1 > prod.stock) {
+      showToast(`Only ${prod.stock} ${tUnit(prod.unit)} available`);
+      return;
+    }
+    existing.qty += 1;
+  } else {
+    cart.push({ productId: prod.id, name: prod.name, price: prod.price, qty: 1, unit: prod.unit });
+  }
+  renderCart();
+}
+
+function updateCartQty(productId, delta) {
+  const item = cart.find(c => c.productId === productId);
+  const prod = storeProducts.find(p => p.id === productId);
+  if (!item) return;
+
+  const newQty = item.qty + delta;
+  if (newQty <= 0) {
+    cart = cart.filter(c => c.productId !== productId);
+  } else {
+    if (newQty > prod.stock) {
+      showToast(`Only ${prod.stock} ${tUnit(prod.unit)} available`);
+      return;
+    }
+    item.qty = newQty;
+  }
+  renderCart();
+}
+
+function renderCart() {
+  const container = document.getElementById('cartContainer');
+  container.innerHTML = '';
+
+  if (cart.length === 0) {
+    container.innerHTML = `
+      <div style="text-align:center; padding:24px 0; color:var(--text-muted); font-size:13px;">
+        ${currentLang === 'hi' ? 'कार्ट खाली है। बिल बनाने के लिए सामान चुनें।' : 'Select products to start a bill'}
+      </div>
+    `;
+    document.getElementById('cartSubtotal').textContent = '₹0';
+    document.getElementById('cartGrandTotal').textContent = '₹0';
+    return;
+  }
+
+  let subtotal = 0;
+  cart.forEach(item => {
+    const itemTotal = item.qty * item.price;
+    subtotal += itemTotal;
+
+    const row = document.createElement('div');
+    row.className = 'cart-row';
+    row.innerHTML = `
+      <div>
+        <div class="cart-item-name">${tName(item.name)}</div>
+        <div class="cart-item-rate">₹${item.price}/${tUnit(item.unit)}</div>
+      </div>
+      <div class="qty-stepper">
+        <button class="step-btn" onclick="updateCartQty(${item.productId}, -1)">-</button>
+        <span class="qty-number">${item.qty}</span>
+        <button class="step-btn" onclick="updateCartQty(${item.productId}, 1)">+</button>
+      </div>
+      <div class="cart-item-total">₹${itemTotal.toLocaleString('en-IN')}</div>
+    `;
+    container.appendChild(row);
+  });
+
+  document.getElementById('cartSubtotal').textContent = `₹${subtotal.toLocaleString('en-IN')}`;
+  document.getElementById('cartGrandTotal').textContent = `₹${subtotal.toLocaleString('en-IN')}`;
+}
+
+function triggerDemoSale() {
+  const wheat = storeProducts.find(p => p.id === 1);
+  if (wheat && wheat.stock < 8) {
+    wheat.stock = 10;
+    renderCatalog();
+    renderInventoryTable();
+  }
+  cart = [
+    { productId: 1, name: "Wheat Flour (Atta)", price: 44, qty: 8, unit: "kg" },
+    { productId: 7, name: "Parle-G Gold Biscuit", price: 10, qty: 4, unit: "pcs" }
+  ];
+  renderCart();
+  showToast('Sample customer bill loaded');
+}
+
+function executeCheckout() {
+  if (cart.length === 0) {
+    showToast('Add products before completing a bill');
+    return;
+  }
+
+  let totalAmount = 0;
+  let itemsSummary = [];
+  let totalQty = 0;
+  let newlyLowItem = null;
+
+  cart.forEach(item => {
+    const prod = storeProducts.find(p => p.id === item.productId);
+    if (prod) {
+      prod.stock = Math.max(0, prod.stock - item.qty);
+      totalQty += item.qty;
+      itemsSummary.push(`${prod.name} (${item.qty} ${prod.unit})`);
+      if (prod.stock <= prod.minLevel) newlyLowItem = prod;
+    }
+    totalAmount += item.qty * item.price;
+  });
+
+  const invId = `INV-${Math.floor(1000 + Math.random() * 9000)}`;
+  const nowStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  billHistory.unshift({ id: invId, time: nowStr, items: itemsSummary.join(', '), qty: totalQty, amount: totalAmount });
+
+  appState.todayRevenue += totalAmount;
+  appState.unitsSold += totalQty;
+  appState.billsCount += 1;
+
+  showThermalReceipt(invId, totalAmount, cart);
+
+  cart = [];
+  saveAppState();
+  renderCart();
+  renderCatalog();
+  renderInventoryTable();
+  renderBillHistory();
+  renderSmartReorderEngine();
+  updateKPIs();
+
+  showToast('Bill completed and stock updated');
+
+  if (newlyLowItem) {
+    setTimeout(() => document.getElementById('smartDiscoverySection').scrollIntoView({ behavior: 'smooth' }), 300);
+  }
+}
+
+function renderSmartReorderEngine() {
+  const container = document.getElementById('smartDiscoverySection');
+  const lowItems = storeProducts.filter(p => p.stock <= p.minLevel).sort((a, b) => a.stock - b.stock);
+  const isHi = currentLang === 'hi';
+
+  if (lowItems.length === 0) {
+    container.innerHTML = `
+      <div class="discovery-header" style="margin-bottom:0; align-items:center;">
+        <div>
+          <span class="section-tag good">${isHi ? 'स्टॉक पूरा है' : 'Stock healthy'}</span>
+          <h2 style="font-size:16px; font-weight:500; margin-top:8px;">${isHi ? 'दुकान के सभी सामान पर्याप्त मात्रा में हैं' : 'All shop items are above reorder thresholds'}</h2>
+          <p style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${isHi ? 'आप होलसेलर हब में कभी भी थोक रेट देख सकते हैं।' : 'Browse wholesale mandi rates anytime in the Wholesaler hub.'}</p>
+        </div>
+        <button class="btn-secondary" onclick="showTab('discovery', document.getElementById('nav-discovery'))">${isHi ? 'मंडी रेट देखें' : 'Browse mandi rates'}</button>
+      </div>
+    `;
+    return;
+  }
+
+  const targetProd = lowItems[0];
+  const offer = mandiCatalog.find(m => m.productId === targetProd.id) || {
+    name: targetProd.name,
+    unit: targetProd.unit,
+    bulkQty: 50,
+    mandiRate: Math.round(targetProd.price * 0.78),
+    offlineRate: Math.round(targetProd.price * 0.88),
+    supplier: "Agrawal Wholesale Mandi Hub",
+    offlineSupplier: "Traditional Local Stockist",
+    eta: "Same-day (4 hrs)"
+  };
+
+  const offlineTotal = Math.round(offer.offlineRate * offer.bulkQty);
+  const mandiTotal = Math.round(offer.mandiRate * offer.bulkQty);
+  const savings = Math.max(0, offlineTotal - mandiTotal);
+  const savingsPct = offlineTotal > 0 ? ((savings / offlineTotal) * 100).toFixed(1) : '10.0';
+  const commission = +(mandiTotal * 0.025).toFixed(2);
+  const uLabel = tUnit(offer.unit);
+  const pName = tName(targetProd.name);
+  const matchedWholesaler = wholesalers.find(w => w.name === offer.supplier) || wholesalers[0];
+  const isUnlocked = unlockedWholesalers.includes(matchedWholesaler.id);
+
+  container.innerHTML = `
+    <div class="discovery-header">
+      <div>
+        <span class="section-tag warn">${isHi ? 'कम स्टॉक अलर्ट' : 'Low stock reorder'}</span>
+        <h2 style="font-size:18px; font-weight:500; margin-top:8px;">${isHi ? `${pName} सिर्फ ${targetProd.stock} ${tUnit(targetProd.unit)} बचा है` : `${pName} is down to ${targetProd.stock} ${tUnit(targetProd.unit)}`}</h2>
+        <p style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${isHi ? '14 क्षेत्रीय मंडियों से तुलना करके सबसे बेहतर थोक रेट चुना गया है।' : 'Comparing your offline stockist against verified regional mandi suppliers'}</p>
+      </div>
+    </div>
+
+    <div class="reorder-options-grid">
+      <div class="reorder-card">
+        <div>
+          <div class="reorder-title">${isHi ? 'विकल्प 1: पुराना ऑफ़लाइन विक्रेता' : 'Option 1: Offline stockist'}</div>
+          <div class="reorder-supplier">${offer.offlineSupplier}</div>
+        </div>
+        <div class="price-comparison-box">
+          <div class="comparison-row">
+            <span>${isHi ? 'थोक भाव' : 'Unit rate'}</span>
+            <span class="mono">₹${offer.offlineRate.toFixed(2)}/${uLabel}</span>
+          </div>
+          <div class="comparison-row">
+            <span>${isHi ? `थोक ऑर्डर (${offer.bulkQty} ${uLabel})` : `Bulk lot (${offer.bulkQty} ${uLabel})`}</span>
+            <span class="mono">₹${offlineTotal.toLocaleString('en-IN')}</span>
+          </div>
+          <div class="comparison-row">
+            <span>${isHi ? 'डिलीवरी समय' : 'Delivery'}</span>
+            <span>${isHi ? '2 दिन' : '2 days'}</span>
+          </div>
+        </div>
+        <button class="btn-secondary" style="width:100%; margin-top:auto;" onclick="showToast('Contacting offline stockist')">
+          ${isHi ? 'पुराने स्टॉकिस्ट को कॉल करें' : 'Call offline stockist'}
+        </button>
+      </div>
+
+      <div class="reorder-card recommended">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div class="reorder-title">${isHi ? 'विकल्प 2: Stock Buddy वेरिफ़ाइड मंडी' : 'Option 2: Verified mandi supplier'}</div>
+            <span class="unlock-badge ${isUnlocked ? 'unlocked' : 'locked'}">${isUnlocked ? (isHi ? 'अनलॉक्ड' : 'Unlocked') : (isHi ? `₹${matchedWholesaler.unlockFee.toLocaleString('en-IN')} वन-टाइम` : `₹${matchedWholesaler.unlockFee.toLocaleString('en-IN')} one-time`)}</span>
+          </div>
+          <div class="reorder-supplier">${isUnlocked ? `${matchedWholesaler.name} • ${matchedWholesaler.area}` : `${matchedWholesaler.maskedName} • ${matchedWholesaler.maskedArea}`}</div>
+        </div>
+        <div class="price-comparison-box">
+          <div class="comparison-row">
+            <span>${isHi ? 'मंडी रेट' : 'Mandi rate'}</span>
+            <span class="mono savings-tag">₹${offer.mandiRate.toFixed(2)}/${uLabel}</span>
+          </div>
+          <div class="comparison-row">
+            <span>${isHi ? `थोक ऑर्डर (${offer.bulkQty} ${uLabel})` : `Bulk lot (${offer.bulkQty} ${uLabel})`}</span>
+            <span class="mono">₹${mandiTotal.toLocaleString('en-IN')}</span>
+          </div>
+          <div class="comparison-row">
+            <span>${isHi ? 'आपकी बचत' : 'Net savings'}</span>
+            <span class="savings-tag">${isHi ? `₹${savings.toLocaleString('en-IN')} (${savingsPct}% सस्ता)` : `₹${savings.toLocaleString('en-IN')} (${savingsPct}% lower)`}</span>
+          </div>
+        </div>
+        <div class="commission-note">
+          ${isHi ? `तुरंत UPI भुगतान • होलसेलर से 2.5% शुल्क (₹${commission.toFixed(2)})` : `Instant UPI settlement • 2.5% platform fee (₹${commission.toFixed(2)}) paid by wholesaler`}
+        </div>
+        <button class="btn-accent" style="width:100%; margin-top:auto;" onclick="openWholesalerGate('${matchedWholesaler.id}', ${offer.id || 0})">
+          ${isUnlocked
+            ? (isHi ? `वेयरहाउस स्टोर खोलें • ₹${mandiTotal.toLocaleString('en-IN')}` : `Open warehouse store • ₹${mandiTotal.toLocaleString('en-IN')}`)
+            : (isHi ? `₹${matchedWholesaler.unlockFee.toLocaleString('en-IN')} देकर वेयरहाउस खोलें` : `Pay ₹${matchedWholesaler.unlockFee.toLocaleString('en-IN')} once & open warehouse`)}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderWholesalerDiscoveryHub() {
+  const list = document.getElementById('wholesalerDiscoveryList');
+  if (!list) return;
+  const isHi = currentLang === 'hi';
+
+  const wholesalerCards = wholesalers.map(w => {
+    const isUnlocked = unlockedWholesalers.includes(w.id);
+    const wItems = mandiCatalog.filter(m => m.supplier === w.name);
+    const sample = wItems[0];
+    const sampleSave = sample ? Math.round((sample.offlineRate - sample.mandiRate) * sample.bulkQty) : 450;
+    return `
+      <div class="reorder-card ${isUnlocked ? 'recommended' : ''}">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="unlock-badge ${isUnlocked ? 'unlocked' : 'locked'}">
+            ${isUnlocked ? (isHi ? 'अनलॉक्ड स्टोर' : 'Unlocked store') : (isHi ? `₹${w.unlockFee.toLocaleString('en-IN')} वन-टाइम अनलॉक` : `₹${w.unlockFee.toLocaleString('en-IN')} one-time unlock`)}
+          </span>
+          <span class="mono" style="font-size:12px; color:var(--text-muted);">${wItems.length} SKUs • ★ ${w.rating}</span>
+        </div>
+        <div>
+          <div class="reorder-title">${isUnlocked ? w.name : w.maskedName}</div>
+          <div class="reorder-supplier">${isUnlocked ? w.area : w.maskedArea}</div>
+        </div>
+        <div class="price-comparison-box">
+          ${sample ? `
+          <div class="comparison-row">
+            <span>${isHi ? 'मुख्य रेट' : 'Top lot'}</span>
+            <span class="mono savings-tag">${tName(sample.name).split(' - ')[0]} • ₹${sample.mandiRate}/${tUnit(sample.unit)}</span>
+          </div>` : ''}
+          <div class="comparison-row">
+            <span>${isHi ? 'पहली बचत' : 'Est. savings'}</span>
+            <span class="savings-tag">~₹${sampleSave.toLocaleString('en-IN')} / ${isHi ? 'ऑर्डर' : 'lot'}</span>
+          </div>
+          <div class="comparison-row">
+            <span>${isHi ? 'डिलीवरी व भुगतान' : 'Dispatch & payment'}</span>
+            <span>${w.eta} • ${isHi ? 'तुरंत UPI' : 'Instant UPI'}</span>
+          </div>
+        </div>
+        <button class="${isUnlocked ? 'btn-accent' : 'btn-secondary'}" style="width:100%; margin-top:auto;" onclick="openWholesalerGate('${w.id}')">
+          ${isUnlocked
+            ? (isHi ? 'वेयरहाउस स्टोर खोलें' : 'Open warehouse store')
+            : (isHi ? `₹${w.unlockFee.toLocaleString('en-IN')} देकर स्टोर खोलें` : `Unlock warehouse • ₹${w.unlockFee.toLocaleString('en-IN')}`)}
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  const ledgerRows = mandiCatalog.map(item => {
+    const mandiTotal = Math.round(item.mandiRate * item.bulkQty);
+    const offlineTotal = Math.round(item.offlineRate * item.bulkQty);
+    const savings = offlineTotal - mandiTotal;
+    const uLabel = tUnit(item.unit);
+    const w = wholesalers.find(ws => ws.name === item.supplier) || wholesalers[0];
+    const isUnlocked = unlockedWholesalers.includes(w.id);
+
+    return `
+      <tr>
+        <td>
+          <div style="font-weight:500;">${tName(item.name)}</div>
+          <div style="font-size:12px; color:var(--text-muted);">${isUnlocked ? item.supplier : w.maskedName}</div>
+        </td>
+        <td class="mono">${item.bulkQty} ${uLabel}</td>
+        <td class="mono savings-tag">₹${item.mandiRate}/${uLabel}</td>
+        <td class="mono" style="color:var(--text-muted); text-decoration:line-through;">₹${item.offlineRate}/${uLabel}</td>
+        <td class="mono savings-tag">₹${savings.toLocaleString('en-IN')}</td>
+        <td>
+          <button class="${isUnlocked ? 'btn-accent' : 'btn-secondary'} btn-sm" style="height:30px; padding:0 12px; font-size:12px;" onclick="openWholesalerGate('${w.id}', ${item.id})">
+            ${isUnlocked ? (isHi ? 'स्टोर खोलें' : 'Open store') : (isHi ? `₹${w.unlockFee.toLocaleString('en-IN')} अनलॉक` : `Unlock ₹${w.unlockFee.toLocaleString('en-IN')}`)}
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  list.innerHTML = `
+    <div style="grid-column:1 / -1;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px; margin-bottom:24px;">
+        ${wholesalerCards}
+      </div>
+      <div class="panel-card">
+        <div style="padding:14px 18px; border-bottom:1px solid var(--hairline); display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:14px; font-weight:600;">${isHi ? 'मंडी थोक रेट तुलना' : 'Live mandi rate ledger'}</span>
+          <span style="font-size:12px; color:var(--text-muted);">${isHi ? 'खोलने के लिए किसी भी आइटम पर क्लिक करें' : 'Click any row to open that wholesaler warehouse'}</span>
+        </div>
+        <div class="table-scroll">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>${isHi ? 'सामान व होलसेलर' : 'Item & supplier'}</th>
+                <th>${isHi ? 'लॉट साइज' : 'Lot size'}</th>
+                <th>${isHi ? 'मंडी रेट' : 'Mandi rate'}</th>
+                <th>${isHi ? 'बाज़ार रेट' : 'Offline rate'}</th>
+                <th>${isHi ? 'बचत' : 'Savings'}</th>
+                <th>${isHi ? 'कार्रवाई' : 'Action'}</th>
+              </tr>
+            </thead>
+            <tbody>${ledgerRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+let pendingPreselectCatalogId = null;
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('open');
+}
+
+function openWholesalerGate(wholesalerId, preselectCatalogId = null) {
+  const w = wholesalers.find(ws => ws.id === wholesalerId) || wholesalers[0];
+  if (!w) return;
+  pendingPreselectCatalogId = preselectCatalogId || null;
+
+  if (unlockedWholesalers.includes(w.id)) {
+    openWholesalerStoreTab(w.id, pendingPreselectCatalogId);
+    return;
+  }
+
+  activeUnlockWholesalerId = w.id;
+  const isHi = currentLang === 'hi';
+  const feeFormatted = w.unlockFee.toLocaleString('en-IN');
+  document.getElementById('unlockBadgeLabel').textContent = isHi ? 'वन-टाइम वेयरहाउस एक्सेस' : 'One-time warehouse connection';
+  document.getElementById('unlockModalTitle').textContent = w.maskedName;
+  document.getElementById('unlockModalSub').textContent = `${w.maskedArea} • ${w.eta}`;
+  document.getElementById('unlockFeeLabel').textContent = isHi ? 'एक बार का कनेक्शन शुल्क' : 'One-time connection fee';
+  document.getElementById('unlockFeeNote').textContent = isHi ? '4–6 थोक ऑर्डर में वसूल, फिर आजीवन बचत' : 'Recover in 4–6 bulk orders, then save for life';
+  document.getElementById('unlockFeeAmount').textContent = `₹${feeFormatted}`;
+  document.getElementById('unlockCancelBtn').textContent = isHi ? 'रद्द करें' : 'Cancel';
+  document.getElementById('unlockPayBtn').textContent = isHi ? `₹${feeFormatted} भुगतान करें और स्टोर खोलें` : `Pay ₹${feeFormatted} & open warehouse`;
+  document.getElementById('unlockWholesalerModal').classList.add('open');
+}
+
+function confirmUnlockWholesaler() {
+  const w = wholesalers.find(ws => ws.id === activeUnlockWholesalerId);
+  if (!w) return;
+
+  if (!unlockedWholesalers.includes(w.id)) {
+    unlockedWholesalers.push(w.id);
+    saveAppState();
+  }
+
+  closeModal('unlockWholesalerModal');
+  renderUnlockedWholesalerSidebar();
+  renderSmartReorderEngine();
+  renderWholesalerDiscoveryHub();
+  showToast(currentLang === 'hi' ? `${w.name} साइडबार में जुड़ गया है` : `${w.name} added to left sidebar`);
+  openWholesalerStoreTab(w.id, pendingPreselectCatalogId);
+}
+
+function renderUnlockedWholesalerSidebar() {
+  const group = document.getElementById('unlockedWholesalerNavGroup');
+  const listEl = document.getElementById('unlockedWholesalerNavList');
+  const labelEl = document.getElementById('unlockedStoresLabel');
+  if (!group || !listEl) return;
+
+  const isHi = currentLang === 'hi';
+  if (labelEl) labelEl.textContent = isHi ? 'जुड़े हुए वेयरहाउस' : 'Connected warehouses';
+
+  const unlockedList = wholesalers.filter(w => unlockedWholesalers.includes(w.id));
+  if (unlockedList.length === 0) {
+    group.style.display = 'none';
+    listEl.innerHTML = '';
+    return;
+  }
+
+  group.style.display = 'block';
+  listEl.innerHTML = unlockedList.map(w => {
+    const skuCount = mandiCatalog.filter(m => m.supplier === w.name).length;
+    const isActive = activeWarehouseWholesalerId === w.id && document.getElementById('tab-wholesaler-store')?.style.display === 'block';
+    return `
+      <a class="nav-link ${isActive ? 'active' : ''}" id="nav-ws-${w.id}" onclick="openWholesalerStoreTab('${w.id}')">
+        <div class="nav-link-left" style="min-width:0;">
+          <svg width="16" height="16" style="flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+          <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${w.name}</span>
+        </div>
+        <span class="nav-meta">${skuCount}</span>
+      </a>
+    `;
+  }).join('');
+}
+
+function openWholesalerStoreTab(wholesalerId, preselectCatalogId = null) {
+  const w = wholesalers.find(ws => ws.id === wholesalerId);
+  if (!w) return;
+
+  if (activeWarehouseWholesalerId !== w.id) {
+    warehouseCart = {};
+  }
+  activeWarehouseWholesalerId = w.id;
+  if (preselectCatalogId) {
+    const preItem = mandiCatalog.find(m => m.id === preselectCatalogId && m.supplier === w.name);
+    if (preItem && !warehouseCart[preItem.id]) warehouseCart[preItem.id] = 1;
+  }
+
+  showTab('wholesaler-store', document.getElementById('nav-ws-' + w.id));
+  renderUnlockedWholesalerSidebar();
+  renderWholesalerStoreTab();
+}
+
+function renderWholesalerStoreTab() {
+  const container = document.getElementById('tab-wholesaler-store');
+  const w = wholesalers.find(ws => ws.id === activeWarehouseWholesalerId);
+  if (!container || !w) return;
+
+  const isHi = currentLang === 'hi';
+  const items = mandiCatalog.filter(m => m.supplier === w.name);
+  const cartEntries = Object.entries(warehouseCart)
+    .filter(([, lots]) => lots > 0)
+    .map(([id, lots]) => ({ item: items.find(m => m.id === Number(id)), lots }))
+    .filter(e => e.item);
+
+  let total = 0;
+  let totalSavings = 0;
+  cartEntries.forEach(({ item, lots }) => {
+    const lotMandi = Math.round(item.mandiRate * item.bulkQty) * lots;
+    const lotOffline = Math.round(item.offlineRate * item.bulkQty) * lots;
+    total += lotMandi;
+    totalSavings += Math.max(0, lotOffline - lotMandi);
+  });
+  const fee = +(total * 0.025).toFixed(2);
+
+  container.innerHTML = `
+    <div class="section-header">
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <h1 class="section-title">${w.name}</h1>
+          <span class="unlock-badge unlocked">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            ${isHi ? 'कनेक्टेड स्टोर' : 'Connected store'}
+          </span>
+        </div>
+        <p class="section-subtitle">${w.area} • ${w.eta} • ${isHi ? 'तुरंत UPI भुगतान' : 'Instant UPI settlement'} • ★ ${w.rating}</p>
+      </div>
+      <button class="btn-secondary" onclick="showTab('discovery', document.getElementById('nav-discovery'))">${isHi ? 'सभी होलसेलर देखें' : 'All wholesalers'}</button>
+    </div>
+
+    <div class="pos-layout">
+      <div class="panel-card" style="padding:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <span style="font-size:14px; font-weight:600;">${isHi ? 'लाइव वेयरहाउस स्टॉक' : 'Live warehouse stock'}</span>
+          <span class="mono" style="font-size:12px; color:var(--text-muted);">${items.length} SKUs</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          ${items.map(item => {
+            const qtyLots = warehouseCart[item.id] || 0;
+            const lotPrice = Math.round(item.mandiRate * item.bulkQty);
+            const uLabel = tUnit(item.unit);
+            return `
+              <div class="warehouse-item-row">
+                <div class="warehouse-item-info">
+                  <div class="warehouse-item-title">${tName(item.name)}</div>
+                  <div class="warehouse-item-sub">
+                    <span class="mono">${isHi ? 'गोदाम स्टॉक' : 'In godown'}: ${item.stock.toLocaleString('en-IN')} ${uLabel}</span>
+                    <span>${isHi ? 'लॉट' : 'Lot'}: ${item.bulkQty} ${uLabel}</span>
+                    <span style="color:var(--accent);">₹${item.mandiRate}/${uLabel} <span style="text-decoration:line-through; color:var(--text-muted);">₹${item.offlineRate}</span></span>
+                  </div>
+                </div>
+                <div class="warehouse-item-pricing">
+                  <div class="mono" style="font-size:14px; font-weight:600;">₹${lotPrice.toLocaleString('en-IN')}</div>
+                  ${qtyLots === 0 ? `
+                    <button class="btn-secondary" style="height:32px; padding:0 12px; font-size:12px;" onclick="adjustWarehouseCart(${item.id}, 1)">+ ${isHi ? 'ऑर्डर में जोड़ें' : 'Add lot'}</button>
+                  ` : `
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <button class="step-btn" onclick="adjustWarehouseCart(${item.id}, -1)">-</button>
+                      <span class="mono" style="min-width:22px; text-align:center; font-weight:600;">${qtyLots}</span>
+                      <button class="step-btn" onclick="adjustWarehouseCart(${item.id}, 1)">+</button>
+                    </div>
+                  `}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="panel-card" style="padding:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--hairline);">
+          <span style="font-size:15px; font-weight:600;">${isHi ? 'बल्क ऑर्डर कार्ट' : 'Bulk order summary'}</span>
+          <span class="mono" style="font-size:12px; color:var(--accent);">${cartEntries.length} ${isHi ? 'आइटम' : 'items'}</span>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px; margin:14px 0; min-height:80px;">
+          ${cartEntries.length === 0
+            ? `<div style="font-size:13px; color:var(--text-muted); text-align:center; padding:24px 0;">${isHi ? 'ऑर्डर करने के लिए बाईं ओर से लॉट जोड़ें' : 'Add bulk lots from the warehouse to order'}</div>`
+            : cartEntries.map(({ item, lots }) => {
+                const lotMandi = Math.round(item.mandiRate * item.bulkQty) * lots;
+                return `
+                  <div class="warehouse-cart-row">
+                    <div>
+                      <div style="font-weight:500;">${tName(item.name)}</div>
+                      <div class="mono" style="font-size:11px; color:var(--text-muted);">${lots} × ${item.bulkQty} ${tUnit(item.unit)}</div>
+                    </div>
+                    <div class="mono" style="font-weight:600;">₹${lotMandi.toLocaleString('en-IN')}</div>
+                  </div>
+                `;
+              }).join('')}
+        </div>
+
+        <div style="border-top:1px solid var(--hairline); padding-top:14px;">
+          <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--text-muted); margin-bottom:6px;">
+            <span>${isHi ? 'ऑफ़लाइन मंडी से बचत' : 'Savings vs offline mandi'}</span>
+            <span class="mono" style="color:var(--accent);">₹${totalSavings.toLocaleString('en-IN')}</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:13px; color:var(--text-muted); margin-bottom:10px;">
+            <span>${isHi ? 'प्लेटफ़ॉर्म शुल्क (2.5%)' : 'Platform fee (2.5%)'}</span>
+            <span class="mono">₹${fee.toFixed(2)}</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:17px; font-weight:600; margin-bottom:16px;">
+            <span>${isHi ? 'कुल ऑर्डर राशि' : 'Order total'}</span>
+            <span class="mono">₹${total.toLocaleString('en-IN')}</span>
+          </div>
+          <button class="btn-accent" style="width:100%;" onclick="checkoutWarehouseCart()">${isHi ? 'होलसेलर को ऑर्डर भेजें' : 'Place bulk order'}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openWholesalerStore(wholesalerId, preselectCatalogId = null) {
+  const w = wholesalers.find(ws => ws.id === wholesalerId);
+  if (!w) return;
+
+  activeWarehouseWholesalerId = w.id;
+  warehouseCart = {};
+  if (preselectCatalogId) {
+    const preItem = mandiCatalog.find(m => m.id === preselectCatalogId && m.supplier === w.name);
+    if (preItem) warehouseCart[preItem.id] = 1;
+  }
+
+  renderWarehouseModal();
+  document.getElementById('warehouseModal').classList.add('open');
+}
+
+function renderWarehouseModal() {
+  const w = wholesalers.find(ws => ws.id === activeWarehouseWholesalerId);
+  if (!w) return;
+  const isHi = currentLang === 'hi';
+  const items = mandiCatalog.filter(m => m.supplier === w.name);
+
+  document.getElementById('warehouseTitle').textContent = w.name;
+  document.getElementById('warehouseUnlockedTag').innerHTML = `
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    ${isHi ? 'अनलॉक्ड पार्टनर' : 'Unlocked partner'}
+  `;
+  document.getElementById('warehouseMetaStrip').innerHTML = `
+    <span class="warehouse-meta-item">${w.area}</span>
+    <span class="warehouse-meta-item">• ${w.eta}</span>
+    <span class="warehouse-meta-item">• ${isHi ? 'तुरंत UPI भुगतान' : 'Instant UPI settlement'}</span>
+    <span class="warehouse-meta-item">• ★ ${w.rating}</span>
+  `;
+
+  document.getElementById('warehouseCatalogTitle').textContent = isHi ? 'लाइव वेयरहाउस स्टॉक' : 'Live warehouse inventory';
+  document.getElementById('warehouseSkuCount').textContent = `${items.length} SKUs`;
+
+  document.getElementById('warehouseCatalogList').innerHTML = items.map(item => {
+    const qtyLots = warehouseCart[item.id] || 0;
+    const lotPrice = Math.round(item.mandiRate * item.bulkQty);
+    const uLabel = tUnit(item.unit);
+    return `
+      <div class="warehouse-item-row">
+        <div class="warehouse-item-info">
+          <div class="warehouse-item-title">${tName(item.name)}</div>
+          <div class="warehouse-item-sub">
+            <span class="mono">${isHi ? 'स्टॉक' : 'In stock'}: ${item.stock.toLocaleString('en-IN')} ${uLabel}</span>
+            <span>${isHi ? 'लॉट' : 'Lot'}: ${item.bulkQty} ${uLabel}</span>
+            <span style="color:var(--accent);">₹${item.mandiRate}/${uLabel} <span style="text-decoration:line-through; color:var(--text-muted);">₹${item.offlineRate}</span></span>
+          </div>
+        </div>
+        <div class="warehouse-item-pricing">
+          <div class="mono" style="font-size:14px; font-weight:600;">₹${lotPrice.toLocaleString('en-IN')}</div>
+          ${qtyLots === 0 ? `
+            <button class="btn-secondary" style="padding:7px 12px; font-size:12px;" onclick="adjustWarehouseCart(${item.id}, 1)">+ ${isHi ? 'जोड़ें' : 'Add lot'}</button>
+          ` : `
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button class="step-btn" onclick="adjustWarehouseCart(${item.id}, -1)">-</button>
+              <span class="mono" style="min-width:20px; text-align:center; font-weight:600;">${qtyLots}</span>
+              <button class="step-btn" onclick="adjustWarehouseCart(${item.id}, 1)">+</button>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const cartEntries = Object.entries(warehouseCart)
+    .filter(([, lots]) => lots > 0)
+    .map(([id, lots]) => ({ item: items.find(m => m.id === Number(id)), lots }))
+    .filter(e => e.item);
+
+  document.getElementById('warehouseOrderTitle').textContent = isHi ? 'बल्क ऑर्डर कॉलम' : 'Bulk order column';
+  document.getElementById('warehouseCartBadge').textContent = `${cartEntries.length} ${isHi ? 'आइटम' : 'items'}`;
+  document.getElementById('warehouseSavingsLabel').textContent = isHi ? 'ऑफ़लाइन मंडी से बचत' : 'Savings vs offline mandi';
+  document.getElementById('warehouseFeeLabel').textContent = isHi ? 'प्लेटफ़ॉर्म शुल्क (2.5%)' : 'Platform fee (2.5%)';
+  document.getElementById('warehouseTotalLabel').textContent = isHi ? 'कुल ऑर्डर राशि' : 'Order total';
+  document.getElementById('warehouseCheckoutBtn').textContent = isHi ? 'बल्क ऑर्डर भेजें' : 'Place bulk order';
+
+  const cartListEl = document.getElementById('warehouseCartList');
+  if (cartEntries.length === 0) {
+    cartListEl.innerHTML = `<div style="font-size:12px; color:var(--text-muted); padding:24px 0; text-align:center;">${isHi ? 'वेयरहाउस से थोक लॉट चुनें' : 'Select bulk lots from the warehouse'}</div>`;
+    document.getElementById('warehouseSavingsVal').textContent = '₹0';
+    document.getElementById('warehouseFeeVal').textContent = '₹0';
+    document.getElementById('warehouseTotalVal').textContent = '₹0';
+    return;
+  }
+
+  let total = 0;
+  let totalSavings = 0;
+  cartListEl.innerHTML = cartEntries.map(({ item, lots }) => {
+    const lotMandi = Math.round(item.mandiRate * item.bulkQty) * lots;
+    const lotOffline = Math.round(item.offlineRate * item.bulkQty) * lots;
+    total += lotMandi;
+    totalSavings += Math.max(0, lotOffline - lotMandi);
+    return `
+      <div class="warehouse-cart-row">
+        <div>
+          <div style="font-weight:500;">${tName(item.name)}</div>
+          <div class="mono" style="font-size:11px; color:var(--text-muted);">${lots} × ${item.bulkQty} ${tUnit(item.unit)}</div>
+        </div>
+        <div class="mono" style="font-weight:600;">₹${lotMandi.toLocaleString('en-IN')}</div>
+      </div>
+    `;
+  }).join('');
+
+  const fee = +(total * 0.025).toFixed(2);
+  document.getElementById('warehouseSavingsVal').textContent = `₹${totalSavings.toLocaleString('en-IN')}`;
+  document.getElementById('warehouseFeeVal').textContent = `₹${fee.toFixed(2)}`;
+  document.getElementById('warehouseTotalVal').textContent = `₹${total.toLocaleString('en-IN')}`;
+}
+
+function adjustWarehouseCart(catalogId, delta) {
+  const next = (warehouseCart[catalogId] || 0) + delta;
+  if (next <= 0) delete warehouseCart[catalogId];
+  else warehouseCart[catalogId] = next;
+  if (document.getElementById('warehouseModal')?.classList.contains('open')) renderWarehouseModal();
+  if (document.getElementById('tab-wholesaler-store')?.style.display === 'block') renderWholesalerStoreTab();
+}
+
+function checkoutWarehouseCart() {
+  const w = wholesalers.find(ws => ws.id === activeWarehouseWholesalerId);
+  if (!w) return;
+  const items = mandiCatalog.filter(m => m.supplier === w.name);
+  const entries = Object.entries(warehouseCart)
+    .filter(([, lots]) => lots > 0)
+    .map(([id, lots]) => ({ item: items.find(m => m.id === Number(id)), lots }))
+    .filter(e => e.item);
+
+  if (entries.length === 0) {
+    showToast(currentLang === 'hi' ? 'पहले कम से कम एक लॉट जोड़ें' : 'Add at least one bulk lot first');
+    return;
+  }
+
+  let totalValue = 0;
+  let totalSavings = 0;
+  const billItems = [];
+  const billSummaryParts = [];
+  const invId = `B2B-${Math.floor(4500 + Math.random() * 500)}`;
+
+  entries.forEach(({ item, lots }) => {
+    const totalQty = item.bulkQty * lots;
+    const lotMandi = Math.round(item.mandiRate * totalQty);
+    const lotOffline = Math.round(item.offlineRate * totalQty);
+    const commission = +(lotMandi * 0.025).toFixed(2);
+    totalValue += lotMandi;
+    totalSavings += Math.max(0, lotOffline - lotMandi);
+    item.stock = Math.max(0, item.stock - totalQty);
+
+    billItems.push({ name: item.name, qty: totalQty, unit: item.unit, price: item.mandiRate });
+    billSummaryParts.push(`${item.name} (${totalQty} ${item.unit})`);
+
+    wholesaleOrders.unshift({
+      id: entries.length === 1 ? invId : `B2B-${Math.floor(4500 + Math.random() * 500)}`,
+      retailer: customUserStoreName || 'Gupta Kirana Store',
+      item: `${item.name} - ${totalQty} ${item.unit}`,
+      amount: lotMandi,
+      commission,
+      status: 'Pending'
+    });
+  });
+
+  const newBill = {
+    id: invId,
+    time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+    supplier: w.name,
+    itemsText: billSummaryParts.join(', '),
+    items: billItems,
+    amount: totalValue,
+    savings: totalSavings
+  };
+  wholesaleBills.unshift(newBill);
+
+  warehouseCart = {};
+  appState.projectedSavings += totalSavings;
+  saveAppState();
+  updateKPIs();
+  renderWholesaleOrders();
+  renderWholesaleBills();
+  closeModal('warehouseModal');
+  if (document.getElementById('tab-wholesaler-store')?.style.display === 'block') renderWholesalerStoreTab();
+  showWholesaleReceipt(newBill);
+  showToast(currentLang === 'hi'
+    ? `${w.name} का बल्क बिल ${invId} सेव हो गया`
+    : `Wholesale bill ${invId} saved for ${w.name}`);
+}
+
+let lastReceiptPayload = null;
+
+function showWholesaleReceipt(bill) {
+  const modal = document.getElementById('receiptModal');
+  const receiptItems = document.getElementById('receiptItems');
+  const storeTitle = `${bill.supplier.toUpperCase()} (B2B)`;
+  const timestamp = `${bill.id} • ${bill.time} • Saved ₹${(bill.savings || 0).toLocaleString('en-IN')}`;
+  lastReceiptPayload = {
+    invId: bill.id,
+    total: bill.amount,
+    items: JSON.parse(JSON.stringify(bill.items)),
+    timestamp,
+    storeTitle
+  };
+
+  document.getElementById('receiptStoreTitle').textContent = storeTitle;
+  document.getElementById('receiptTimestamp').textContent = timestamp;
+  document.getElementById('receiptTotalAmount').textContent = `₹${bill.amount.toLocaleString('en-IN')}`;
+  document.getElementById('receiptUpiAmt').textContent = `Pay ₹${bill.amount.toLocaleString('en-IN')}`;
+
+  receiptItems.innerHTML = bill.items.map(i => `
+    <div class="receipt-line">
+      <span>${tName(i.name)} (${i.qty} ${tUnit(i.unit)})</span>
+      <span>₹${Math.round(i.qty * i.price).toLocaleString('en-IN')}</span>
+    </div>
+  `).join('');
+
+  modal.classList.add('open');
+}
+
+function renderWholesaleBills() {
+  const tbody = document.getElementById('wholesaleBillsTableBody');
+  if (!tbody) return;
+  const isHi = currentLang === 'hi';
+  const heading = document.getElementById('wholesaleBillsHeading');
+  const sub = document.getElementById('wholesaleBillsSub');
+  if (heading) heading.textContent = isHi ? 'होलसेलर बल्क ऑर्डर बिल' : 'Wholesale bulk order bills';
+  if (sub) sub.textContent = isHi ? 'सेव किए गए B2B वेयरहाउस बिल' : 'Saved B2B warehouse invoices';
+
+  tbody.innerHTML = wholesaleBills.map(b => `
+    <tr>
+      <td class="mono">${b.id}</td>
+      <td style="color:var(--text-muted);">${b.time}</td>
+      <td><strong>${b.supplier}</strong></td>
+      <td>${b.itemsText}</td>
+      <td class="mono savings-tag">₹${b.amount.toLocaleString('en-IN')}</td>
+      <td>
+        <button class="btn-secondary btn-sm" onclick="viewWholesaleBill('${b.id}')">
+          ${isHi ? 'बिल देखें' : 'View bill'}
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function viewWholesaleBill(billId) {
+  const bill = wholesaleBills.find(b => b.id === billId);
+  if (bill) showWholesaleReceipt(bill);
+}
+
+function showThermalReceipt(invId, total, items) {
+  const modal = document.getElementById('receiptModal');
+  const receiptItems = document.getElementById('receiptItems');
+  const storeTitle = (customUserStoreName || 'GUPTA KIRANA STORE').toUpperCase();
+  const timestamp = `${invId} • ${new Date().toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' })}`;
+  lastReceiptPayload = { invId, total, items: JSON.parse(JSON.stringify(items)), timestamp, storeTitle };
+
+  document.getElementById('receiptStoreTitle').textContent = storeTitle;
+  document.getElementById('receiptTimestamp').textContent = timestamp;
+  document.getElementById('receiptTotalAmount').textContent = `₹${total.toLocaleString('en-IN')}`;
+  document.getElementById('receiptUpiAmt').textContent = `Pay ₹${total.toLocaleString('en-IN')}`;
+
+  receiptItems.innerHTML = items.map(i => `
+    <div class="receipt-line">
+      <span>${tName(i.name)} (${i.qty} ${tUnit(i.unit)})</span>
+      <span>₹${(i.qty * i.price).toLocaleString('en-IN')}</span>
+    </div>
+  `).join('');
+
+  modal.classList.add('open');
+}
+
+function closeReceipt() { document.getElementById('receiptModal').classList.remove('open'); }
+function shareWhatsApp() {
+  if (!lastReceiptPayload) {
+    showToast('No active bill to share');
+    return;
+  }
+  const { storeTitle, timestamp, items, total } = lastReceiptPayload;
+  const isHi = currentLang === 'hi';
+  const lines = items.map(i => `• ${tName(i.name)} (${i.qty} ${tUnit(i.unit)}) — ₹${(i.qty * i.price).toLocaleString('en-IN')}`).join('\n');
+  const message = isHi
+    ? `*${storeTitle}*\nबिल: ${timestamp}\n\n${lines}\n\n*कुल राशि: ₹${total.toLocaleString('en-IN')}*\nखरीदारी के लिए धन्यवाद • Stock Buddy`
+    : `*${storeTitle}*\nBill: ${timestamp}\n\n${lines}\n\n*Total: ₹${total.toLocaleString('en-IN')}*\nThank you for shopping with us • Stock Buddy`;
+
+  try { navigator.clipboard?.writeText(message); } catch (_) {}
+  window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+  showToast(isHi ? 'व्हाट्सएप बिल तैयार है' : 'Opening WhatsApp with bill');
+  closeReceipt();
+}
+
+function placeWholesaleReorder(itemName, qty, unit, totalValue, commission, savings = 0) {
+  const newOrderId = `B2B-${Math.floor(4500 + Math.random() * 500)}`;
+  wholesaleOrders.unshift({
+    id: newOrderId,
+    retailer: customUserStoreName || "Gupta Kirana Mart",
+    item: `${itemName} - ${qty} ${unit}`,
+    amount: totalValue,
+    commission: commission,
+    status: "Pending"
+  });
+
+  appState.projectedSavings += savings;
+  saveAppState();
+  renderWholesaleOrders();
+  renderCommissionLedger();
+  updateKPIs();
+  showToast(`Order ${newOrderId} placed with wholesaler`);
+}
+
+function renderInventoryTable() {
+  const tbody = document.getElementById('inventoryTableBody');
+  tbody.innerHTML = '';
+  const isHi = currentLang === 'hi';
+
+  storeProducts.forEach(p => {
+    const isLow = p.stock <= p.minLevel && p.stock > 0;
+    const isOut = p.stock === 0;
+    const uLabel = tUnit(p.unit);
+
+    let statusHtml = `<span class="status-tag status-ok">${isHi ? 'सही स्टॉक' : 'Healthy'}</span>`;
+    if (isLow) statusHtml = `<span class="status-tag status-warn">${isHi ? 'कम स्टॉक' : 'Low stock'}</span>`;
+    if (isOut) statusHtml = `<span class="status-tag status-crit">${isHi ? 'स्टॉक खत्म' : 'Out of stock'}</span>`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${tName(p.name)}</strong></td>
+      <td style="color:var(--text-secondary);">${tCat(p.category)}</td>
+      <td class="mono" style="color:${isLow || isOut ? 'var(--warning)' : 'var(--text-primary)'};">${p.stock} ${uLabel}</td>
+      <td class="mono" style="color:var(--text-muted);">${p.minLevel} ${uLabel}</td>
+      <td>${statusHtml}</td>
+      <td class="mono">₹${p.price}/${uLabel}</td>
+      <td>
+        <button class="btn-secondary btn-sm" onclick="openRestockModal(${p.id})">
+          ${isHi ? '+25 जोड़ें' : '+25 restock'}
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function openAddStockModal() {
+  const sel = document.getElementById('modalRestockSelect');
+  sel.innerHTML = storeProducts.map(p => `<option value="${p.id}">${tName(p.name)} (${p.stock} ${tUnit(p.unit)})</option>`).join('');
+  switchStockModalMode('restock');
+  document.getElementById('stockModal').classList.add('open');
+}
+
+function closeStockModal() { document.getElementById('stockModal').classList.remove('open'); }
+
+function switchStockModalMode(mode) {
+  document.getElementById('stockModeRestock').style.display = mode === 'restock' ? 'block' : 'none';
+  document.getElementById('stockModeNew').style.display = mode === 'new' ? 'block' : 'none';
+  document.getElementById('mTabRestock').className = 'modal-tab-btn' + (mode === 'restock' ? ' active' : '');
+  document.getElementById('mTabNew').className = 'modal-tab-btn' + (mode === 'new' ? ' active' : '');
+}
+
+function submitRestock() {
+  const id = Number(document.getElementById('modalRestockSelect').value);
+  const qty = Number(document.getElementById('modalRestockQty').value);
+  if (!id || !qty || qty <= 0) { showToast('Enter a valid quantity'); return; }
+  const prod = storeProducts.find(p => p.id === id);
+  if (prod) {
+    prod.stock += qty;
+    saveAppState();
+    renderCatalog();
+    renderInventoryTable();
+    renderSmartReorderEngine();
+    updateKPIs();
+    closeStockModal();
+    showToast(`Added ${qty} ${tUnit(prod.unit)} to ${tName(prod.name)}`);
+  }
+}
+
+function submitNewProduct() {
+  const name = document.getElementById('newProdName').value.trim();
+  const category = document.getElementById('newProdCategory').value;
+  const unit = document.getElementById('newProdUnit').value;
+  const price = Number(document.getElementById('newProdPrice').value);
+  const stock = Number(document.getElementById('newProdStock').value);
+  const minLevel = Number(document.getElementById('newProdMin').value) || 5;
+
+  if (!name || !price || price <= 0 || isNaN(stock)) {
+    showToast('Fill product name, price, and opening stock');
+    return;
+  }
+
+  const newId = storeProducts.reduce((max, p) => Math.max(max, p.id), 0) + 1;
+  storeProducts.unshift({ id: newId, name, category, price, stock, minLevel, unit });
+
+  saveAppState();
+  renderCatalog();
+  renderInventoryTable();
+  updateKPIs();
+  closeStockModal();
+  document.getElementById('newProdName').value = '';
+  document.getElementById('newProdPrice').value = '';
+  document.getElementById('newProdStock').value = '';
+  showToast(`Added ${name}`);
+}
+
+function renderWholesaleOrders() {
+  const tbody = document.getElementById('wholesalerOrdersTable');
+  tbody.innerHTML = '';
+  const isHi = currentLang === 'hi';
+
+  wholesaleOrders.forEach(o => {
+    let statusClass = 'status-warn';
+    if (o.status === 'Dispatched') statusClass = 'status-neutral';
+    if (o.status === 'Delivered') statusClass = 'status-ok';
+
+    const statusLabel = isHi
+      ? (o.status === 'Pending' ? 'लंबित' : (o.status === 'Dispatched' ? 'भेजा गया' : 'डिलीवर हो गया'))
+      : o.status;
+
+    let actionBtn = `<span style="font-size:12px; color:var(--text-muted);">${isHi ? 'निपटान हो गया' : 'Settled'}</span>`;
+    if (o.status === 'Pending') {
+      actionBtn = `<button class="btn-primary btn-sm" onclick="advanceOrderStatus('${o.id}', 'Dispatched')">${isHi ? 'भेजें' : 'Dispatch'}</button>`;
+    } else if (o.status === 'Dispatched') {
+      actionBtn = `<button class="btn-secondary btn-sm" onclick="advanceOrderStatus('${o.id}', 'Delivered')">${isHi ? 'डिलीवर चिह्नित करें' : 'Mark delivered'}</button>`;
+    }
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="mono">${o.id}</td>
+      <td><strong>${o.retailer}</strong></td>
+      <td>${o.item}</td>
+      <td class="mono">₹${o.amount.toLocaleString('en-IN')}</td>
+      <td class="mono">₹${o.commission.toFixed(2)}</td>
+      <td><span class="status-tag ${statusClass}">${statusLabel}</span></td>
+      <td>${actionBtn}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  const pendingCount = wholesaleOrders.filter(o => o.status === 'Pending').length;
+  document.getElementById('incomingOrdersCount').textContent = String(pendingCount);
+}
+
+function advanceOrderStatus(orderId, nextStatus) {
+  const order = wholesaleOrders.find(o => o.id === orderId);
+  if (order) {
+    order.status = nextStatus;
+    saveAppState();
+    renderWholesaleOrders();
+    renderCommissionLedger();
+    updateKPIs();
+    showToast(`Order ${orderId} marked ${nextStatus.toLowerCase()}`);
+  }
+}
+
+function renderWholesalerCatalog() {
+  const tbody = document.getElementById('wholesalerCatalogTable');
+  if (!tbody) return;
+  tbody.innerHTML = mandiCatalog.map(m => {
+    const save = (m.offlineRate - m.mandiRate).toFixed(2);
+    const pct = (((m.offlineRate - m.mandiRate) / m.offlineRate) * 100).toFixed(1);
+    const uLabel = tUnit(m.unit);
+    return `
+      <tr>
+        <td><strong>${tName(m.name)}</strong></td>
+        <td class="mono savings-tag">₹${m.mandiRate.toFixed(2)}/${uLabel}</td>
+        <td class="mono">₹${m.offlineRate.toFixed(2)}/${uLabel}</td>
+        <td><span class="savings-tag">₹${save}/${uLabel} (${pct}%)</span></td>
+        <td class="mono">${m.stock.toLocaleString('en-IN')} ${uLabel}</td>
+        <td>
+          <button class="btn-secondary btn-sm" onclick="restockMandiItem(${m.id})">
+            +1,000 ${uLabel}
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function restockMandiItem(id) {
+  const item = mandiCatalog.find(m => m.id === id);
+  if (item) {
+    item.stock += 1000;
+    saveAppState();
+    renderWholesalerCatalog();
+    showToast(`Added 1,000 ${tUnit(item.unit)} to warehouse`);
+  }
+}
+
+function addMandiSupply() {
+  mandiCatalog.forEach(m => m.stock += 500);
+  saveAppState();
+  renderWholesalerCatalog();
+  showToast('Logged 500 units arrival across all lines');
+}
+
+function renderConnectedRetailers() {
+  const tbody = document.getElementById('connectedRetailersTable');
+  if (!tbody) return;
+  tbody.innerHTML = connectedRetailers.map(r => `
+    <tr>
+      <td><strong>${r.name}</strong></td>
+      <td style="color:var(--text-secondary);">${r.area}</td>
+      <td class="mono">${r.monthlyVol}</td>
+      <td class="mono">${r.paymentMode || 'Prepaid UPI'}</td>
+      <td class="mono">${r.repeat}</td>
+      <td><span class="status-tag status-ok">${r.status}</span></td>
+    </tr>
+  `).join('');
+}
+
+function renderCommissionLedger() {
+  const tbody = document.getElementById('commissionLedgerTable');
+  if (!tbody) return;
+  const isHi = currentLang === 'hi';
+  tbody.innerHTML = wholesaleOrders.map(o => {
+    const net = o.amount - o.commission;
+    return `
+      <tr>
+        <td class="mono">${o.id}</td>
+        <td><strong>${o.retailer}</strong></td>
+        <td class="mono">₹${o.amount.toLocaleString('en-IN')}</td>
+        <td class="mono">₹${o.commission.toFixed(2)}</td>
+        <td class="mono savings-tag">₹${net.toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+        <td><span class="status-tag ${o.status === 'Delivered' ? 'status-ok' : 'status-warn'}">${o.status === 'Delivered' ? (isHi ? 'निपटान हो गया' : 'Settled') : (isHi ? 'लंबित' : 'Pending')}</span></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderBillHistory() {
+  const tbody = document.getElementById('billHistoryTableBody');
+  tbody.innerHTML = '';
+  const isHi = currentLang === 'hi';
+  billHistory.forEach(b => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="mono">${b.id}</td>
+      <td style="color:var(--text-muted);">${b.time}</td>
+      <td>${b.items}</td>
+      <td class="mono">${b.qty}</td>
+      <td class="mono">₹${b.amount.toLocaleString('en-IN')}</td>
+      <td><span class="status-tag status-ok">${isHi ? 'स्टॉक घटा' : 'Deducted'}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateKPIs() {
+  const isHi = currentLang === 'hi';
+  const lowItems = storeProducts.filter(p => p.stock <= p.minLevel);
+  document.getElementById('kpiRetailerRevenue').textContent = `₹${appState.todayRevenue.toLocaleString('en-IN')}`;
+  document.getElementById('kpiItemsSold').textContent = String(appState.unitsSold);
+  document.getElementById('kpiBillsSub').textContent = isHi ? `${appState.billsCount} ग्राहक बिल` : `Across ${appState.billsCount} customer bills`;
+  document.getElementById('kpiLowStock').textContent = String(lowItems.length);
+  document.getElementById('kpiLowStockNames').textContent = lowItems.length
+    ? lowItems.slice(0, 2).map(p => tName(p.name).split(' ')[0]).join(' & ') + (lowItems.length > 2 ? ` +${lowItems.length - 2}` : '')
+    : (isHi ? 'सभी स्टॉक सही है' : 'All stock above threshold');
+  document.getElementById('kpiProjectedSavings').textContent = `₹${appState.projectedSavings.toLocaleString('en-IN')}`;
+  document.getElementById('lowStockCountBadge').textContent = isHi ? `${lowItems.length} कम` : `${lowItems.length} low`;
+
+  const totalWholesaleTurnover = wholesaleOrders.reduce((sum, o) => sum + o.amount, 0);
+  const totalCommission = wholesaleOrders.reduce((sum, o) => sum + o.commission, 0);
+  const pendingCount = wholesaleOrders.filter(o => o.status === 'Pending').length;
+
+  document.getElementById('kpiWholesaleRev').textContent = `₹${totalWholesaleTurnover.toLocaleString('en-IN')}`;
+  document.getElementById('kpiActiveOrders').textContent = String(pendingCount);
+  document.getElementById('kpiPlatformCommission').textContent = `₹${totalCommission.toLocaleString('en-IN')}`;
+  const revCommEl = document.getElementById('revCommissionTotal');
+  if (revCommEl) revCommEl.textContent = `₹${totalCommission.toLocaleString('en-IN')}`;
+}
+
+function showToast(msg) {
+  const shelf = document.getElementById('toastShelf');
+  const toast = document.createElement('div');
+  toast.className = 'custom-toast';
+  toast.textContent = msg;
+  shelf.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    setTimeout(() => toast.remove(), 200);
+  }, 3000);
+}
+
+function openRestockModal(id) {
+  const prod = storeProducts.find(p => p.id === id);
+  if (!prod) return;
+  prod.stock += 25;
+  saveAppState();
+  renderCatalog();
+  renderInventoryTable();
+  renderSmartReorderEngine();
+  updateKPIs();
+  showToast(`Added 25 ${tUnit(prod.unit)} to ${tName(prod.name)}`);
+}
+
+/* ==========================================================
+   OTP LOGIN & ONBOARDING FLOW (VERCEL API + EMAILJS)
+   ========================================================== */
+let selectedAuthRole = 'retailer';
+let otpTimerInterval = null;
+let customUserStoreName = '';
+let customUserEmail = '';
+let currentOtpToken = '';
+
+function showAuthAlert(elementId, message, isInfo = false) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  if (!message) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.className = 'auth-status-alert' + (isInfo ? ' info' : '');
+  el.innerHTML = message;
+  el.style.display = 'block';
+}
+
+function selectAuthRole(role) {
+  selectedAuthRole = role;
+  document.getElementById('roleCardRetailer').className = 'role-choice-card' + (role === 'retailer' ? ' selected' : '');
+  document.getElementById('roleCardWholesaler').className = 'role-choice-card' + (role === 'wholesaler' ? ' selected' : '');
+  document.getElementById('loginStoreName').placeholder = role === 'retailer' ? 'Gupta Kirana Mart' : 'Agrawal Wholesale Mandi';
+}
+
+async function requestEmailOtpApi(email, storeName, role) {
+  const res = await fetch('/api/send-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, storeName, role })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to send OTP email');
+  return data;
+}
+
+async function sendOtp() {
+  showAuthAlert('authStatusAlert', '');
+  const email = document.getElementById('loginEmailInput').value.trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showAuthAlert('authStatusAlert', 'Enter a valid email address');
+    return;
+  }
+
+  if (window.location.protocol === 'file:') {
+    showAuthAlert('authStatusAlert', 'Email OTP requires the hosted Vercel URL. Click <strong>Skip to dashboard</strong> to preview locally.');
+    return;
+  }
+
+  customUserEmail = email;
+  customUserStoreName = document.getElementById('loginStoreName').value.trim();
+
+  const btn = document.getElementById('sendOtpBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sending code...';
+
+  try {
+    const data = await requestEmailOtpApi(customUserEmail, customUserStoreName, selectedAuthRole);
+    currentOtpToken = data.otpToken;
+    document.getElementById('otpTargetPhone').textContent = customUserEmail;
+    document.getElementById('authStepPhone').style.display = 'none';
+    document.getElementById('authStepOtp').style.display = 'block';
+    showAuthAlert('otpStatusAlert', '6-digit code sent to your inbox', true);
+    clearOtpInputs();
+    startOtpCountdown();
+    setTimeout(() => document.querySelectorAll('.otp-digit')[0].focus(), 120);
+  } catch (err) {
+    showAuthAlert('authStatusAlert', err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Get OTP';
+  }
+}
+
+function startOtpCountdown() {
+  clearInterval(otpTimerInterval);
+  let seconds = 30;
+  const btn = document.getElementById('resendOtpBtn');
+  btn.disabled = true;
+  btn.textContent = `Resend in ${seconds}s`;
+
+  otpTimerInterval = setInterval(() => {
+    seconds--;
+    if (seconds <= 0) {
+      clearInterval(otpTimerInterval);
+      btn.disabled = false;
+      btn.textContent = 'Resend code';
+    } else {
+      btn.textContent = `Resend in ${seconds}s`;
+    }
+  }, 1000);
+}
+
+async function resendOtp() {
+  showAuthAlert('otpStatusAlert', '');
+  const btn = document.getElementById('resendOtpBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  try {
+    const data = await requestEmailOtpApi(customUserEmail, customUserStoreName, selectedAuthRole);
+    currentOtpToken = data.otpToken;
+    clearOtpInputs();
+    startOtpCountdown();
+    showAuthAlert('otpStatusAlert', 'New code sent to your inbox', true);
+  } catch (err) {
+    showAuthAlert('otpStatusAlert', err.message);
+    btn.disabled = false;
+    btn.textContent = 'Resend code';
+  }
+}
+
+function backToPhoneStep() {
+  clearInterval(otpTimerInterval);
+  showAuthAlert('authStatusAlert', '');
+  showAuthAlert('otpStatusAlert', '');
+  document.getElementById('authStepOtp').style.display = 'none';
+  document.getElementById('authStepPhone').style.display = 'block';
+}
+
+function clearOtpInputs() { document.querySelectorAll('.otp-digit').forEach(inp => inp.value = ''); }
+
+function handleOtpInput(el, idx) {
+  el.value = el.value.replace(/\D/g, '');
+  const boxes = document.querySelectorAll('.otp-digit');
+  if (el.value && idx < boxes.length - 1) boxes[idx + 1].focus();
+  if (Array.from(boxes).map(b => b.value).join('').length === 6) setTimeout(verifyOtp, 150);
+}
+
+function handleOtpPaste(e) {
+  const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+  if (!pasted) return;
+  e.preventDefault();
+  const boxes = document.querySelectorAll('.otp-digit');
+  pasted.split('').forEach((digit, idx) => { if (boxes[idx]) boxes[idx].value = digit; });
+  if (pasted.length === 6) setTimeout(verifyOtp, 150);
+}
+
+function handleOtpKeydown(e, idx) {
+  const boxes = document.querySelectorAll('.otp-digit');
+  if (e.key === 'Backspace' && !boxes[idx].value && idx > 0) boxes[idx - 1].focus();
+  else if (e.key === 'Enter') verifyOtp();
+}
+
+async function verifyOtp() {
+  showAuthAlert('otpStatusAlert', '');
+  const boxes = document.querySelectorAll('.otp-digit');
+  const entered = Array.from(boxes).map(b => b.value).join('');
+  if (entered.length < 6) {
+    showAuthAlert('otpStatusAlert', 'Enter all 6 digits');
+    return;
+  }
+
+  const btn = document.getElementById('verifyOtpBtn');
+  btn.disabled = true;
+  btn.textContent = 'Verifying...';
+
+  try {
+    const res = await fetch('/api/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: customUserEmail, otp: entered, otpToken: currentOtpToken })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.verified) throw new Error(data.error || 'Incorrect code');
+    completeLogin(true);
+  } catch (err) {
+    showAuthAlert('otpStatusAlert', err.message);
+    clearOtpInputs();
+    boxes[0].focus();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verify and continue';
+  }
+}
+
+function quickDemoLogin() {
+  customUserEmail = document.getElementById('loginEmailInput').value.trim() || 'demo@stockbuddy.in';
+  customUserStoreName = document.getElementById('loginStoreName').value.trim();
+  completeLogin(false);
+}
+
+function completeLogin(isRealVerified = false) {
+  clearInterval(otpTimerInterval);
+  document.getElementById('authOverlay').classList.add('hidden');
+  setMode(selectedAuthRole);
+
+  if (customUserStoreName) {
+    document.getElementById('sidebarStoreName').textContent = customUserStoreName;
+    const initials = customUserStoreName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    if (initials) document.getElementById('sidebarAvatar').textContent = initials;
+  }
+  if (customUserEmail) {
+    const roleLabel = selectedAuthRole === 'retailer' ? 'Retailer' : 'Wholesaler';
+    document.getElementById('sidebarRoleTag').textContent = `${roleLabel} • ${customUserEmail}`;
+  }
+  showToast(isRealVerified ? 'Signed in' : 'Preview mode active');
+}
+
+function logoutUser() {
+  currentOtpToken = '';
+  showAuthAlert('authStatusAlert', '');
+  showAuthAlert('otpStatusAlert', '');
+  document.getElementById('authStepOtp').style.display = 'none';
+  document.getElementById('authStepPhone').style.display = 'block';
+  document.getElementById('authOverlay').classList.remove('hidden');
+  clearOtpInputs();
+}
+
+init();
+</script>
+</body>
+</html>
